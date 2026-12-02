@@ -298,7 +298,7 @@ function seedDB(){
   return { users, chibos, members: [], created: new Date().toISOString() };
 }
 function loadDB(){
-  try { const raw = localStorage.getItem(DBKEY); if(raw){ DB = JSON.parse(raw); const c1 = backfillChiboCodes(); const c2 = normalizeAllFileNames(); if(c1 || c2) saveDB(); return; } } catch(e){}
+  try { const raw = localStorage.getItem(DBKEY); if(raw){ DB = JSON.parse(raw); const c1 = backfillChiboCodes(); const c2 = normalizeAllFileNames(); const c3 = normalizeDots(); if(c1 || c2 || c3) saveDB(); return; } } catch(e){}
   DB = seedDB(); saveDB();
 }
 function saveDB(){ localStorage.setItem(DBKEY, JSON.stringify(DB)); if(typeof syncSaveSoon === "function") syncSaveSoon(); }
@@ -440,7 +440,37 @@ function viewDashboard(v){
 }
 /* ================= DANH SÁCH HỒ SƠ ================= */
 let LF = {q:"", chibo:"", stage:"", dot:"", st:"", group:false};
+const DOTS = ["Đợt 1", "Đợt 2", "Đợt 3", "Đợt 4"];
+let SEL = new Set();
+function normalizeDots(){
+  let changed = false;
+  (DB.members || []).forEach(m => {
+    if(!m.dot) return;
+    const mm = String(m.dot).trim().match(/^(?:Đợt\s*)?(\d+)$/i);
+    if(mm){ const nd = "Đợt " + Math.min(4, Math.max(1, +mm[1])); if(nd !== m.dot){ m.dot = nd; changed = true; } }
+  });
+  return changed;
+}
+function splitEvenly(){
+  const n = DB.members.length;
+  if(!n){ toast("Chưa có hồ sơ nào để chia đợt"); return; }
+  const sizes = [0, 1, 2, 3].map(i => Math.floor(n / 4) + (i < n % 4 ? 1 : 0));
+  openModal("<h3>Chia đều thành 4 đợt</h3>" +
+    "<p>Toàn bộ <b>" + n + "</b> hồ sơ sẽ được chia theo thứ tự danh sách hiện tại:</p>" +
+    "<table><tr><th>Đợt</th><th>Số hồ sơ</th></tr>" + DOTS.map((d, i) => "<tr><td>" + d + "</td><td class='num'>" + sizes[i] + "</td></tr>").join("") + "</table>" +
+    '<p class="small">Đợt đã gán trước đây (nếu có) sẽ bị ghi đè.</p>' +
+    '<div class="row"><button class="btn" onclick="closeModal()">Hủy</button><button class="btn pri" id="splitOk">Chia đợt</button></div>');
+  $("#splitOk").onclick = () => {
+    let idx = 0;
+    DOTS.forEach((d, i) => { for(let k = 0; k < sizes[i]; k++){ DB.members[idx].dot = d; idx++; } });
+    saveDB(); closeModal(); toast("Đã chia " + n + " hồ sơ thành 4 đợt"); route();
+  };
+}
 function viewList(v){
+  const canMan = canDo("manageMembers");
+  const NCOL = canMan ? 9 : 8;
+  const dotCounts = DOTS.map(d => DB.members.filter(m => m.dot === d).length);
+  const noDot = DB.members.filter(m => !m.dot).length;
   const dots = [...new Set(DB.members.map(m => m.dot).filter(Boolean))].sort();
   const filtered = DB.members.filter(m => {
     if(LF.q && !(stripVN(m.hoten).toLowerCase().includes(stripVN(LF.q).toLowerCase()) || (m.cccd || "").includes(LF.q))) return false;
@@ -464,8 +494,8 @@ function viewList(v){
         (c.done ? '<br><span class="ok">Đủ thành phần</span>' : "");
     }
     let gh = "";
-    if(LF.group){ const dt = m.dot || "Chưa chia đợt"; if(dt !== lastDot){ lastDot = dt; const n = list.filter(x => (x.dot || "Chưa chia đợt") === dt).length; gh = '<tr><td colspan="8" style="background:#eef3fa;font-weight:700">Đợt: ' + esc(dt) + " — " + n + " hồ sơ</td></tr>"; } }
-    return gh + "<tr><td class='num'>" + (i + 1) + "</td><td><b>" + esc(m.hoten) + "</b></td><td>" + esc(m.cccd || "") +
+    if(LF.group){ const dt = m.dot || "Chưa chia đợt"; if(dt !== lastDot){ lastDot = dt; const n = list.filter(x => (x.dot || "Chưa chia đợt") === dt).length; gh = '<tr><td colspan="' + NCOL + '" style="background:#eef3fa;font-weight:700">Đợt: ' + esc(dt) + " — " + n + " hồ sơ</td></tr>"; } }
+    return gh + "<tr>" + (canMan ? '<td><input type="checkbox" class="selBox" data-id="' + m.id + '"' + (SEL.has(m.id) ? " checked" : "") + "></td>" : "") + "<td class='num'>" + (i + 1) + "</td><td><b>" + esc(m.hoten) + "</b></td><td>" + esc(m.cccd || "") +
       "</td><td>" + esc((chiboById(m.chiboId) || {}).name || "") + "</td><td class='num'>" + esc(m.dot || "") +
       "</td><td>" + stageTag(m.stage) + "</td><td>" + comp + '</td><td><a class="btn sm blue" href="#/hoso/' + m.id + '">Mở hồ sơ</a></td></tr>';
   }).join("");
@@ -482,8 +512,15 @@ function viewList(v){
     '<button class="btn blue" id="btnPhieuAll">🖨 Xuất phiếu checklist</button>' +
     '<button class="btn" id="btnGroup">' + (LF.group ? "✓ Đang chia theo đợt" : "Chia theo đợt") + "</button>" +
   "</div>" +
-  '<div style="overflow:auto"><table><tr><th style="width:42px">TT</th><th>Họ và tên</th><th>Số CCCD</th><th>Chi bộ</th><th style="width:64px">Đợt</th><th>Giai đoạn</th><th>Thành phần hồ sơ</th><th style="width:96px"></th></tr>' +
-  (rows || '<tr><td colspan="8" class="small">Không có hồ sơ nào phù hợp. ' + (DB.members.length ? "" : "Hãy thêm đảng viên hoặc nhập danh sách.") + "</td></tr>") +
+  (canMan ? '<div class="filters" style="align-items:center;background:#f4f8ff;border:1px solid #d7e5f7;border-radius:8px;padding:8px 10px">' +
+    "<b>Chia đợt:</b>" +
+    '<select id="asDot">' + DOTS.map(d => "<option>" + d + "</option>").join("") + "</select>" +
+    '<button class="btn pri" id="btnAssign">Gán đợt cho hồ sơ đã chọn (<span id="selCount">' + SEL.size + "</span>)</button>" +
+    '<button class="btn blue" id="btnSplit">⚖ Chia đều toàn bộ thành 4 đợt</button>' +
+    '<span class="small">' + DOTS.map((d, i) => d + ": <b>" + dotCounts[i] + "</b>").join(" · ") + (noDot ? " · Chưa chia: <b>" + noDot + "</b>" : "") + "</span>" +
+  "</div>" : "") +
+  '<div style="overflow:auto"><table><tr>' + (canMan ? '<th style="width:30px"><input type="checkbox" id="selAll"></th>' : "") + '<th style="width:42px">TT</th><th>Họ và tên</th><th>Số CCCD</th><th>Chi bộ</th><th style="width:64px">Đợt</th><th>Giai đoạn</th><th>Thành phần hồ sơ</th><th style="width:96px"></th></tr>' +
+  (rows || '<tr><td colspan="' + NCOL + '" class="small">Không có hồ sơ nào phù hợp. ' + (DB.members.length ? "" : "Hãy thêm đảng viên hoặc nhập danh sách.") + "</td></tr>") +
   "</table></div></div>";
   const upd = () => { LF = {q: $("#fQ").value, chibo: $("#fCb").value, stage: $("#fStage").value, dot: $("#fDot").value, st: $("#fSt").value, group: LF.group}; viewList(v); const q = $("#fQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); };
   ["fQ","fCb","fStage","fDot","fSt"].forEach(id => { const el = document.getElementById(id); el.addEventListener(el.tagName === "INPUT" ? "input" : "change", upd); });
@@ -493,6 +530,20 @@ function viewList(v){
   }
   $("#btnPhieuAll").onclick = () => exportChecklists(filtered);
   $("#btnGroup").onclick = () => { LF.group = !LF.group; viewList(v); };
+  if(canMan){
+    const updCount = () => { const el = $("#selCount"); if(el) el.textContent = SEL.size; };
+    v.querySelectorAll(".selBox").forEach(cb => cb.addEventListener("change", () => { if(cb.checked) SEL.add(cb.dataset.id); else SEL.delete(cb.dataset.id); updCount(); }));
+    const all = $("#selAll");
+    if(all) all.addEventListener("change", () => { filtered.forEach(m => { if(all.checked) SEL.add(m.id); else SEL.delete(m.id); }); viewList(v); });
+    $("#btnAssign").onclick = () => {
+      if(!SEL.size){ toast("Chưa chọn hồ sơ nào — hãy tích ô ở đầu dòng"); return; }
+      const d = $("#asDot").value;
+      let n = 0;
+      DB.members.forEach(m => { if(SEL.has(m.id)){ m.dot = d; n++; } });
+      saveDB(); SEL.clear(); toast("Đã gán " + n + " hồ sơ vào " + d); viewList(v);
+    };
+    $("#btnSplit").onclick = splitEvenly;
+  }
 }
 function memberModal(m){
   const isNew = !m;
@@ -502,7 +553,7 @@ function memberModal(m){
     '<label>Số căn cước công dân *</label><input id="mmCccd" value="' + esc(m.cccd || "") + '" placeholder="12 chữ số">' +
     '<label>Chi bộ</label><select id="mmCb">' + DB.chibos.map(c => '<option value="' + c.id + '"' + (m.chiboId === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>").join("") + "</select>" +
     '<label>Đối tượng số hóa (thứ tự ưu tiên theo Kế hoạch 21)</label><select id="mmDt">' + Object.entries(DOI_TUONG).map(([k, l]) => '<option value="' + k + '"' + (String(m.doiTuong) === k ? " selected" : "") + ">" + l + "</option>").join("") + "</select>" +
-    '<label>Đợt thực hiện</label><input id="mmDot" value="' + esc(m.dot || "") + '" placeholder="Ví dụ: Đợt 1">' +
+    '<label>Đợt thực hiện</label><select id="mmDot"><option value="">— Chưa chia đợt —</option>' + DOTS.map(d => '<option' + (m.dot === d ? " selected" : "") + ">" + d + "</option>").join("") + "</select>" +
     '<label>Ghi chú</label><input id="mmNote" value="' + esc(m.note || "") + '">' +
     '<div class="row"><button class="btn" onclick="closeModal()">Hủy</button><button class="btn pri" id="mmSave">Lưu</button></div>');
   $("#mmSave").onclick = () => {
