@@ -287,7 +287,7 @@ function seedDB(){
     U("Lâm Hoàng My","my.lh","C",cb("Chi bộ Phòng Khoa học, Công nghệ và Hợp tác quốc tế")),
     U("Nguyễn Thị Ngọc Tú","tu.ntn","C",cb("Chi bộ Sinh viên")),
     U("Phạm Thị Thùy Trang","trang.ptt","C",cb("Chi bộ Sinh viên")),
-    U("Phan Vũ Quang","quang.pv","A",cb("Chi bộ Phòng Truyền thông và Tuyển sinh")),
+    U("Phan Vũ Quang","quang.pv","B",cb("Chi bộ Phòng Truyền thông và Tuyển sinh")),
     U("Nguyễn Trạch Công","cong.nt","B",cb("Chi bộ Sinh viên"))
   ];
   return { users, chibos, members: [], created: new Date().toISOString() };
@@ -435,10 +435,11 @@ let LF = {q:"", chibo:"", stage:"", dot:"", st:"", group:false};
 const DOTS = ["Đợt 1", "Đợt 2", "Đợt 3", "Đợt 4"];
 let SEL = new Set();
 function normalizeRoles(){
-  /* Bỏ Nhóm D: người của Nhóm D dồn qua Nhóm A và Nhóm B */
+  /* Bỏ hẳn Nhóm D: Phan Vũ Quang và Nguyễn Trạch Công chuyển qua Nhóm B — Số hóa */
   let changed = false;
   (DB.users || []).forEach(u => {
-    if(u.role === "D"){ u.role = (u.username === "cong.nt") ? "B" : "A"; changed = true; }
+    if(u.username === "quang.pv" || u.username === "cong.nt"){ if(u.role !== "B"){ u.role = "B"; changed = true; } }
+    else if(u.role === "D"){ u.role = "A"; changed = true; }
   });
   return changed;
 }
