@@ -220,12 +220,7 @@ const DOI_TUONG = {1:"(1) Cán bộ diện cấp ủy quản lý",2:"(2) Lãnh �
 const $ = s => document.querySelector(s);
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function stripVN(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D")}
-function docFileName(stt, idx, total){
-  /* Phụ lục 2 KH 21: [STT].[Tên tài liệu không dấu].[SoThuTu].pdf — viết hoa chữ cái đầu, còn lại chữ thường (theo ví dụ tại Phụ lục 2); SoThuTu chỉ có khi tài liệu cùng loại có nhiều tệp */
-  let nm = stripVN(DOCMAP[stt].name).replace(/[/\\:*?"<>|(),]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
-  nm = nm.charAt(0).toUpperCase() + nm.slice(1);
-  return String(stt).padStart(2, "0") + "." + nm + (total > 1 ? "." + idx : "") + ".pdf";
-}
+
 function personFolder(m){
   const ten = stripVN(m.hoten).replace(/[^a-zA-Z ]/g,"").split(/\s+/).filter(Boolean)
     .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join("");
@@ -298,7 +293,7 @@ function seedDB(){
   return { users, chibos, members: [], created: new Date().toISOString() };
 }
 function loadDB(){
-  try { const raw = localStorage.getItem(DBKEY); if(raw){ DB = JSON.parse(raw); const c1 = backfillChiboCodes(); const c2 = normalizeAllFileNames(); const c3 = normalizeDots(); if(c1 || c2 || c3) saveDB(); return; } } catch(e){}
+  try { const raw = localStorage.getItem(DBKEY); if(raw){ DB = JSON.parse(raw); const c1 = backfillChiboCodes(); const c3 = normalizeDots(); if(c1 || c3) saveDB(); return; } } catch(e){}
   DB = seedDB(); saveDB();
 }
 function saveDB(){ localStorage.setItem(DBKEY, JSON.stringify(DB)); if(typeof syncSaveSoon === "function") syncSaveSoon(); }
@@ -314,14 +309,13 @@ function canDo(action){
   return (P[action] || []).includes(ME.role);
 }
 /* ================= HỒ SƠ: TÍNH TOÁN & LUÂN CHUYỂN ================= */
-function docState(m, stt){ return (m.docs && m.docs[stt]) || {paper:false, files:[]}; }
+function docState(m, stt){ return (m.docs && m.docs[stt]) || {paper:false}; }
 function setDoc(m, stt, patch){ m.docs = m.docs || {}; m.docs[stt] = Object.assign(docState(m, stt), patch); }
 function completeness(m){
-  let paper = 0, scanned = 0; const missing = [], coreMissing = [];
-  DOC_TYPES.forEach(([stt]) => { const d = docState(m, stt); if(d.paper){ paper++; if(d.files && d.files.length) scanned++; else missing.push(stt); } });
+  let paper = 0; const coreMissing = [];
+  DOC_TYPES.forEach(([stt]) => { if(docState(m, stt).paper) paper++; });
   if(m.stage > 0) CORE_DOCS.forEach(stt => { if(!docState(m, stt).paper) coreMissing.push(stt); });
-  return { paper, scanned, missing, coreMissing,
-    done: paper > 0 && missing.length === 0 && coreMissing.length === 0 };
+  return { paper, coreMissing, done: paper > 0 && coreMissing.length === 0 };
 }
 function addHist(m, action, note){
   m.history = m.history || [];
@@ -371,7 +365,6 @@ function doLogout(){
 const TABS = [
   ["#/tongquan", "Tổng quan"],
   ["#/hoso", "Danh sách hồ sơ"],
-  ["#/doiten", "Đổi tên file"],
   ["#/bangiao", "Bàn giao & Sao lưu"],
   ["#/quantri", "Quản trị"]
 ];
@@ -393,7 +386,6 @@ function route(){
   const v = $("#view");
   if(h.startsWith("#/hoso/")) viewDetail(v, h.split("/")[2]);
   else if(h.startsWith("#/hoso")) viewList(v);
-  else if(h.startsWith("#/doiten")) viewRename(v);
   else if(h.startsWith("#/bangiao")) viewTransfer(v);
   else if(h.startsWith("#/quantri")) viewAdmin(v);
   else viewDashboard(v);
@@ -407,7 +399,7 @@ function viewDashboard(v){
   const byStage = STAGES.map((s, i) => DB.members.filter(m => m.stage === i).length);
   const done = byStage[8];
   const pct = total ? Math.round(done * 100 / total) : 0;
-  const thieu = DB.members.filter(m => { const c = completeness(m); return m.stage > 0 && (c.missing.length || c.coreMissing.length); }).length;
+  const thieu = DB.members.filter(m => { const c = completeness(m); return m.stage > 0 && c.coreMissing.length; }).length;
   const myInbox = ME.role === "admin" ? DB.members.filter(m => m.stage < 8).length : inboxCount(ME.role);
   let cbRows = DB.chibos.map(cb => {
     const ms = DB.members.filter(m => m.chiboId === cb.id);
@@ -478,7 +470,7 @@ function viewList(v){
     if(LF.stage !== "" && m.stage !== +LF.stage) return false;
     if(LF.dot && m.dot !== LF.dot) return false;
     if(LF.st === "mine" && STAGES[m.stage].owner !== ME.role && ME.role !== "admin") return false;
-    if(LF.st === "missing"){ const c = completeness(m); if(!(m.stage > 0 && (c.missing.length || c.coreMissing.length))) return false; }
+    if(LF.st === "missing"){ const c = completeness(m); if(!(m.stage > 0 && c.coreMissing.length)) return false; }
     if(LF.st === "done" && !completeness(m).done) return false;
     return true;
   });
@@ -488,8 +480,7 @@ function viewList(v){
     const c = completeness(m);
     let comp = '<span class="small">Chưa rà soát</span>';
     if(m.stage > 0 || c.paper){
-      comp = "Đã số hóa <b>" + c.scanned + "/" + c.paper + "</b> loại tài liệu" +
-        (c.missing.length ? '<br><span class="bad">Thiếu ' + c.missing.length + " loại</span>" : "") +
+      comp = "Có bản giấy <b>" + c.paper + "</b> loại tài liệu" +
         (c.coreMissing.length ? '<br><span class="bad">Thiếu tài liệu bắt buộc</span>' : "") +
         (c.done ? '<br><span class="ok">Đủ thành phần</span>' : "");
     }
@@ -510,6 +501,7 @@ function viewList(v){
     '<select id="fSt"><option value="">— Mọi trạng thái —</option><option value="mine"' + (LF.st === "mine" ? " selected" : "") + '>Chờ tôi xử lý</option><option value="missing"' + (LF.st === "missing" ? " selected" : "") + '>Còn thiếu thành phần</option><option value="done"' + (LF.st === "done" ? " selected" : "") + ">Đủ thành phần</option></select>" +
     (canDo("manageMembers") ? '<button class="btn pri" id="btnAdd">+ Thêm đảng viên</button><button class="btn" id="btnImport">Nhập danh sách</button>' : "") +
     '<button class="btn blue" id="btnPhieuAll">🖨 Xuất phiếu checklist</button>' +
+    '<button class="btn blue" id="btnTongHop">🖨 Phiếu theo dõi theo đợt</button>' +
     '<button class="btn" id="btnGroup">' + (LF.group ? "✓ Đang chia theo đợt" : "Chia theo đợt") + "</button>" +
   "</div>" +
   (canMan ? '<div class="filters" style="align-items:center;background:#f4f8ff;border:1px solid #d7e5f7;border-radius:8px;padding:8px 10px">' +
@@ -518,6 +510,7 @@ function viewList(v){
     '<button class="btn pri" id="btnAssign">Gán đợt cho hồ sơ đã chọn (<span id="selCount">' + SEL.size + "</span>)</button>" +
     '<button class="btn blue" id="btnSplit">⚖ Chia đều toàn bộ thành 4 đợt</button>' +
     '<span class="small">' + DOTS.map((d, i) => d + ": <b>" + dotCounts[i] + "</b>").join(" · ") + (noDot ? " · Chưa chia: <b>" + noDot + "</b>" : "") + "</span>" +
+    '<div style="flex-basis:100%;margin-top:6px"><b>Đánh dấu giai đoạn:</b> <select id="asStage">' + STAGES.map((s, i) => '<option value="' + i + '">' + (i + 1) + ". " + s.n + "</option>").join("") + '</select> <button class="btn" id="btnMark">Đánh dấu cho hồ sơ đã chọn</button> <span class="small">Tổ trưởng đối chiếu phiếu theo dõi tổng hợp đã điền tay rồi đánh dấu tại đây.</span></div>' +
   "</div>" : "") +
   '<div style="overflow:auto"><table><tr>' + (canMan ? '<th style="width:30px"><input type="checkbox" id="selAll"></th>' : "") + '<th style="width:42px">TT</th><th>Họ và tên</th><th>Số CCCD</th><th>Chi bộ</th><th style="width:64px">Đợt</th><th>Giai đoạn</th><th>Thành phần hồ sơ</th><th style="width:96px"></th></tr>' +
   (rows || '<tr><td colspan="' + NCOL + '" class="small">Không có hồ sơ nào phù hợp. ' + (DB.members.length ? "" : "Hãy thêm đảng viên hoặc nhập danh sách.") + "</td></tr>") +
@@ -529,6 +522,7 @@ function viewList(v){
     $("#btnImport").onclick = importModal;
   }
   $("#btnPhieuAll").onclick = () => exportChecklists(filtered);
+  $("#btnTongHop").onclick = exportTongHop;
   $("#btnGroup").onclick = () => { LF.group = !LF.group; viewList(v); };
   if(canMan){
     const updCount = () => { const el = $("#selCount"); if(el) el.textContent = SEL.size; };
@@ -543,6 +537,13 @@ function viewList(v){
       saveDB(); SEL.clear(); toast("Đã gán " + n + " hồ sơ vào " + d); viewList(v);
     };
     $("#btnSplit").onclick = splitEvenly;
+    $("#btnMark").onclick = () => {
+      if(!SEL.size){ toast("Chưa chọn hồ sơ nào — hãy tích ô ở đầu dòng"); return; }
+      const to = +$("#asStage").value;
+      let n = 0;
+      DB.members.forEach(m => { if(SEL.has(m.id) && m.stage !== to){ m.stage = to; addHist(m, "Đánh dấu giai đoạn theo phiếu theo dõi tổng hợp: → " + STAGES[to].n, ""); n++; } });
+      saveDB(); SEL.clear(); toast("Đã đánh dấu " + n + " hồ sơ: " + STAGES[to].n); viewList(v);
+    };
   }
 }
 function memberModal(m){
@@ -671,25 +672,8 @@ function importModal(){
   };
 }
 /* ================= CHI TIẾT HỒ SƠ ================= */
-function renumber(m, stt){
-  const d = docState(m, stt); if(!d.files) return;
-  d.files = d.files.map((_, i) => docFileName(stt, i + 1, d.files.length));
-}
-function normalizeAllFileNames(){
-  let changed = false;
-  (DB.members || []).forEach(m => {
-    if(!m.docs) return;
-    Object.keys(m.docs).forEach(stt => {
-      const d = m.docs[stt];
-      if(d && d.files && d.files.length){
-        const before = d.files.join("|");
-        renumber(m, +stt);
-        if(d.files.join("|") !== before) changed = true;
-      }
-    });
-  });
-  return changed;
-}
+
+
 function viewDetail(v, id){
   const m = DB.members.find(x => x.id === id);
   if(!m){ v.innerHTML = '<div class="card">Không tìm thấy hồ sơ. <a href="#/hoso">Quay lại danh sách</a></div>'; return; }
@@ -720,19 +704,16 @@ function viewDetail(v, id){
     const rowsHtml = DOC_TYPES.filter(d => d[2] === pri).map(([stt, name]) => {
       const d = docState(m, stt);
       const isCore = CORE_DOCS.includes(stt);
-      const files = (d.files || []).map((f, i) => '<div>📄 ' + esc(f) + (canDo("digitize") ? ' <a href="#" data-delfile="' + stt + ":" + i + '" style="color:#b00020;text-decoration:none" title="Xóa khỏi danh sách">✕</a>' : "") + "</div>").join("");
       return '<div class="docrow"><div class="stt">' + stt + '</div><div class="nm">' + esc(name) +
         (isCore ? ' <span class="tag" style="background:#b00020">Bắt buộc</span>' : "") +
-        (files ? '<div class="files">' + files + "</div>" : "") + "</div>" +
+        "</div>" +
         '<label><input type="checkbox" data-paper="' + stt + '"' + (d.paper ? " checked" : "") + (canDo("review") ? "" : " disabled") + "> Có bản giấy</label>" +
-        (canDo("digitize") ? '<button class="btn sm" data-addfile="' + stt + '">+ File</button>' : "") +
         "</div>";
     }).join("");
     return '<div class="docgrp"><h4 style="background:' + grpColor[pri] + '">' + grpName[pri] + "</h4>" + rowsHtml + "</div>";
   }).join("");
   const compBox =
-    "<b>Tổng hợp thành phần:</b> Có bản giấy <b>" + c.paper + "</b> loại tài liệu · Đã số hóa <b>" + c.scanned + "</b> loại" +
-    (c.missing.length ? '<br><span class="bad">Chưa số hóa (' + c.missing.length + ' loại): STT ' + c.missing.join(", ") + "</span>" : "") +
+    "<b>Tổng hợp thành phần:</b> Có bản giấy <b>" + c.paper + "</b> loại tài liệu" +
     (c.coreMissing.length ? '<br><span class="bad">Thiếu tài liệu bắt buộc: STT ' + c.coreMissing.join(", ") + " (" + c.coreMissing.map(s => DOCMAP[s].name).join("; ") + ")</span>" : "") +
     (c.done ? '<br><span class="ok">✔ Hồ sơ đủ thành phần theo danh mục đã rà soát</span>' : "");
   const hist = (m.history || []).map(h => '<div>• <b>' + esc(h.ts) + "</b> — " + esc(h.user) + ": " + esc(h.action) + (h.note ? ' <i>(' + esc(h.note) + ")</i>" : "") + "</div>").join("") || '<div>Chưa có lịch sử.</div>';
@@ -742,8 +723,6 @@ function viewDetail(v, id){
     '<dl class="kv">' +
     "<dt>Số CCCD</dt><dd>" + esc(m.cccd || "") + "</dd>" +
     "<dt>Chi bộ</dt><dd>" + esc(cb.name) + "</dd>" +
-    "<dt>Thư mục chi bộ</dt><dd>" + esc(chiboFolder(cb)) + "</dd>" +
-    "<dt>Thư mục đảng viên</dt><dd>" + esc(personFolder(m)) + "</dd>" +
     "<dt>Đối tượng ưu tiên</dt><dd>" + esc(DOI_TUONG[m.doiTuong] || "") + "</dd>" +
     "<dt>Đợt thực hiện</dt><dd>" + esc(m.dot || "—") + "</dd>" +
     "<dt>Đầu mối chi bộ</dt><dd>" + esc(dauMoi) + "</dd>" +
@@ -754,25 +733,13 @@ function viewDetail(v, id){
     '<div class="small" style="background:#f6f8fb;border:1px solid var(--line);border-radius:8px;padding:10px 13px">' + compBox + "</div>" +
   "</div>" +
   '<div class="card"><h2>Thành phần hồ sơ (Phụ lục 1 — 104 loại tài liệu)</h2>' +
-    '<p class="small" style="margin-bottom:10px">Nhóm A tích “Có bản giấy” theo kết quả rà soát hồ sơ gốc. Nhóm B bấm “+ File” để ghi nhận tệp đã quét (tên tệp tự sinh theo Phụ lục 2) hoặc dùng mục <a href="#/doiten">Đổi tên file</a> để đổi tên tệp thật rồi ghi nhận. Tài liệu đánh dấu <span class="tag" style="background:#b00020">Bắt buộc</span> là thành phần cốt lõi của hồ sơ đảng viên.</p>' +
+    '<p class="small" style="margin-bottom:10px">Tích “Có bản giấy” theo kết quả rà soát hồ sơ gốc. Tài liệu đánh dấu <span class="tag" style="background:#b00020">Bắt buộc</span> là thành phần cốt lõi của hồ sơ đảng viên. Việc quét và lưu tệp thực hiện ngoài ứng dụng; ứng dụng chỉ dùng để checklist thành phần và theo dõi tiến độ.</p>' +
     checklist + "</div>" +
   '<div class="card"><h2>Lịch sử luân chuyển (lưu vết)</h2><div class="hist">' + hist + "</div></div>";
   /* --- Gắn sự kiện --- */
   const bp = v.querySelector("#btnPhieu"); if(bp) bp.onclick = () => exportChecklists([m]);
   v.querySelectorAll("[data-paper]").forEach(ch => ch.onchange = () => {
     setDoc(m, +ch.dataset.paper, {paper: ch.checked}); addHist(m, (ch.checked ? "Rà soát: đánh dấu có bản giấy STT " : "Rà soát: bỏ đánh dấu bản giấy STT ") + ch.dataset.paper, ""); saveDB(); viewDetail(v, id);
-  });
-  v.querySelectorAll("[data-addfile]").forEach(b => b.onclick = () => {
-    const stt = +b.dataset.addfile; const d = docState(m, stt);
-    const files = (d.files || []).slice(); files.push("tmp");
-    setDoc(m, stt, {files, paper: true}); renumber(m, stt);
-    addHist(m, "Số hóa: ghi nhận tệp STT " + stt + " — " + docState(m, stt).files[docState(m, stt).files.length - 1], "");
-    saveDB(); viewDetail(v, id); toast("Đã ghi nhận tệp cho STT " + stt);
-  });
-  v.querySelectorAll("[data-delfile]").forEach(a => a.onclick = e => {
-    e.preventDefault(); const [stt, idx] = a.dataset.delfile.split(":").map(Number);
-    const d = docState(m, stt); const nm = d.files[idx];
-    d.files.splice(idx, 1); renumber(m, stt); addHist(m, "Số hóa: xóa ghi nhận tệp " + nm, ""); saveDB(); viewDetail(v, id);
   });
   const doMove = (to, needNote) => {
     const exec = note => { moveStage(m, to, note); toast("Đã chuyển: " + STAGES[to].n); viewDetail(v, id); renderTabs(); };
@@ -797,7 +764,7 @@ function viewDetail(v, id){
     else if(a === "to2") doMove(2);
     else if(a === "to3"){
       const cc = completeness(m);
-      if(cc.missing.length && !confirm("Còn " + cc.missing.length + " loại tài liệu có bản giấy chưa số hóa (STT " + cc.missing.join(", ") + "). Vẫn gửi kiểm tra chất lượng?")) return;
+      if(cc.coreMissing.length && !confirm("Hồ sơ còn thiếu tài liệu bắt buộc (STT " + cc.coreMissing.join(", ") + "). Vẫn gửi kiểm tra chất lượng?")) return;
       doMove(3);
     }
     else if(a === "to5") doMove(5);
@@ -820,10 +787,8 @@ function phieuChecklistHTML(m){
   const rows = stts.map((stt, i) => {
     const d = docState(m, stt);
     const isCore = CORE_DOCS.includes(stt);
-    const files = (d.files && d.files.length) ? d.files : [docFileName(stt, 1, 1)];
-    const fnHtml = files.map(f => "<span class='fname'>" + esc(f) + "</span>").join("");
     return "<tr><td class='c'>" + (i + 1) + "</td><td class='c'>" + String(stt).padStart(2, "0") + "</td><td>" +
-      esc(DOCMAP[stt].name) + fnHtml +
+      esc(DOCMAP[stt].name) +
       (isCore && !d.paper ? '<br><i class="warn">Chưa thấy bản giấy khi rà soát — kiểm tra lại hồ sơ gốc</i>' : "") +
       "</td><td class='c'><span class='bx'>☑</span></td><td class='c'><span class='bx'>☐</span></td><td class='c'><span class='bx'>☐</span></td></tr>";
   }).join("");
@@ -868,69 +833,56 @@ function exportChecklists(members){
   if(w){ w.document.write(html); w.document.close(); toast("Đã mở " + members.length + " phiếu checklist — chọn In hoặc Lưu PDF"); }
   else { download("phieu-checklist-ho-so-dang-vien.html", html, "text/html;charset=utf-8"); toast("Trình duyệt chặn cửa sổ in — đã tải file phiếu, mở file đó để in"); }
 }
-/* ================= CÔNG CỤ ĐỔI TÊN FILE ================= */
-let RN = {memberId: "", items: []};
-function viewRename(v){
-  const m = DB.members.find(x => x.id === RN.memberId);
-  const cb = m ? (chiboById(m.chiboId) || {}) : {};
-  const docOpts = sel => [1, 2, 3].map(pri => '<optgroup label="Độ ưu tiên ' + pri + '">' +
-    DOC_TYPES.filter(d => d[2] === pri).map(d => '<option value="' + d[0] + '"' + (String(sel) === String(d[0]) ? " selected" : "") + ">" + String(d[0]).padStart(2, "0") + ". " + esc(d[1]) + "</option>").join("") + "</optgroup>").join("");
-  const counts = {};
-  RN.items.forEach(it => { if(it.stt) counts[it.stt] = (counts[it.stt] || 0) + 1; });
-  const seen = {};
-  const rows = RN.items.map((it, i) => {
-    let newName = "—", warn = "";
-    if(it.stt && m){
-      const base = (docState(m, +it.stt).files || []).length;
-      seen[it.stt] = (seen[it.stt] || 0) + 1;
-      const total = base + counts[it.stt];
-      newName = docFileName(+it.stt, base + seen[it.stt], total);
-      if(!/\.pdf$/i.test(it.file.name)) warn = ' <span class="warn">⚠ Chưa phải PDF</span>';
-    }
-    return "<tr><td>" + esc(it.file.name) + warn + '</td><td><select data-rn="' + i + '" style="width:100%">' +
-      '<option value="">— Chọn loại tài liệu —</option>' + docOpts(it.stt) + "</select></td>" +
-      "<td><b>" + esc(newName) + '</b></td><td><button class="btn sm danger" data-rndel="' + i + '">Bỏ</button></td></tr>';
+/* ================= PHIẾU THEO DÕI TỔNG HỢP THEO ĐỢT (IN ĐỂ ĐIỀN TAY) ================= */
+function phieuTongHopHTML(dot){
+  const list = DB.members.filter(m => (m.dot || "Chưa chia đợt") === dot);
+  const rows = list.map((m, i) => {
+    const c = completeness(m);
+    const cb = chiboById(m.chiboId) || {};
+    return "<tr><td class='c'>" + (i + 1) + "</td><td><b>" + esc(m.hoten) + "</b></td><td>" + esc(m.cccd || "") + "</td><td>" + esc(cb.name || "") + "</td>" +
+      "<td class='c'>" + (c.paper ? c.paper : "") + "</td>" +
+      "<td class='c'><span class='bx'>☐</span></td><td class='c'><span class='bx'>☐</span></td><td class='c'><span class='bx'>☐</span></td><td class='c'><span class='bx'>☐</span></td><td style='height:26px'></td></tr>";
   }).join("");
-  v.innerHTML =
-  '<div class="card"><h2>Đổi tên file theo quy định (Phụ lục 2)</h2>' +
-  '<p class="small">Chọn đảng viên, chọn các tệp đã quét, gán loại tài liệu cho từng tệp — ứng dụng tự sinh tên tệp đúng cấu trúc <b>[STT].[Tên tài liệu].[Số thứ tự].pdf</b> và thư mục <b>[Số CCCD]_[HoTenDangVien]</b>. Số thứ tự được nối tiếp với các tệp đã ghi nhận trong hồ sơ.</p>' +
-  '<div class="filters" style="margin-top:10px"><select id="rnMember" style="min-width:340px"><option value="">— Chọn đảng viên —</option>' +
-    DB.members.map(x => '<option value="' + x.id + '"' + (RN.memberId === x.id ? " selected" : "") + ">" + esc(x.hoten) + " — " + esc(x.cccd || "") + " — " + esc((chiboById(x.chiboId) || {}).name || "") + "</option>").join("") + "</select>" +
-    '<input type="file" id="rnFiles" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff"></div>' +
-  (m ? '<dl class="kv"><dt>Thư mục chi bộ</dt><dd>' + esc(chiboFolder(cb)) + "</dd><dt>Thư mục đảng viên</dt><dd>" + esc(personFolder(m)) + "</dd><dt>Đường dẫn đầy đủ</dt><dd>" + esc(chiboFolder(cb)) + "\\" + esc(personFolder(m)) + "</dd></dl>" : "") +
-  (RN.items.length ? '<div style="overflow:auto;margin-top:10px"><table><tr><th>Tệp gốc</th><th style="width:38%">Loại tài liệu</th><th>Tên tệp mới</th><th style="width:60px"></th></tr>' + rows + "</table></div>" +
-    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
-    '<button class="btn blue" id="rnDl">⬇ Tải các file đã đổi tên</button>' +
-    '<button class="btn" id="rnPs">⬇ Script đổi tên tại chỗ (.ps1)</button>' +
-    '<button class="btn" id="rnBat">⬇ Script đổi tên (.bat)</button>' +
-    (canDo("digitize") ? '<button class="btn green" id="rnReg">✔ Ghi nhận các file này vào hồ sơ</button>' : "") +
-    "</div>" +
-    '<p class="small" style="margin-top:8px">Script đổi tên tại chỗ: tải về, đặt script vào cùng thư mục chứa các tệp gốc rồi chạy — script sẽ đổi tên các tệp ngay tại chỗ theo đúng quy định. Cách này nhanh nhất khi số hóa hàng loạt trên máy quét.</p>' : "") +
-  "</div>";
-  $("#rnMember").onchange = e => { RN.memberId = e.target.value; viewRename(v); };
-  $("#rnFiles").onchange = e => { [...e.target.files].forEach(f => RN.items.push({file: f, stt: ""})); viewRename(v); };
-  v.querySelectorAll("[data-rn]").forEach(s => s.onchange = () => { RN.items[+s.dataset.rn].stt = s.value; viewRename(v); });
-  v.querySelectorAll("[data-rndel]").forEach(b => b.onclick = () => { RN.items.splice(+b.dataset.rndel, 1); viewRename(v); });
-  const ready = () => { if(!m){ toast("Hãy chọn đảng viên trước"); return false; } if(RN.items.some(it => !it.stt)){ toast("Còn tệp chưa gán loại tài liệu"); return false; } return true; };
-  const newNames = () => { const cnt = {}, sn = {}; return RN.items.map(it => { const base = (docState(m, +it.stt).files || []).length; cnt[it.stt] = (cnt[it.stt] || 0) + 1; sn[it.stt] = (sn[it.stt] || 0) + 1; return docFileName(+it.stt, base + sn[it.stt], base + RN.items.filter(x => x.stt === it.stt).length); }); };
-  const dlBtn = $("#rnDl"); if(dlBtn) dlBtn.onclick = () => { if(!ready()) return; const names = newNames();
-    RN.items.forEach((it, i) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(it.file); a.download = names[i]; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 450));
-    toast("Đang tải " + RN.items.length + " file đã đổi tên"); };
-  const mkScript = (kind) => { if(!ready()) return; const names = newNames();
-    let txt;
-    if(kind === "ps1"){ txt = "﻿# Script doi ten file theo Phu luc 2 — dat script cung thu muc voi cac file goc roi chay bang PowerShell\n" +
-      RN.items.map((it, i) => 'Rename-Item -LiteralPath "' + it.file.name.replace(/"/g, "'") + '" -NewName "' + names[i] + '"').join("\n"); }
-    else { txt = "@echo off\r\nchcp 65001 >nul\r\n" + RN.items.map((it, i) => 'ren "' + it.file.name + '" "' + names[i] + '"').join("\r\n") + "\r\npause"; }
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], {type: "text/plain;charset=utf-8"})); a.download = "doi-ten-file." + kind; a.click(); };
-  const psBtn = $("#rnPs"); if(psBtn) psBtn.onclick = () => mkScript("ps1");
-  const batBtn = $("#rnBat"); if(batBtn) batBtn.onclick = () => mkScript("bat");
-  const regBtn = $("#rnReg"); if(regBtn) regBtn.onclick = () => { if(!ready()) return;
-    const names = newNames();
-    RN.items.forEach((it, i) => { const d = docState(m, +it.stt); const files = (d.files || []).slice(); files.push(names[i]); setDoc(m, +it.stt, {files, paper: true}); });
-    [...new Set(RN.items.map(it => +it.stt))].forEach(stt => renumber(m, stt));
-    addHist(m, "Số hóa: ghi nhận " + RN.items.length + " tệp qua công cụ đổi tên", names.join("; "));
-    saveDB(); RN.items = []; toast("Đã ghi nhận vào hồ sơ của " + m.hoten); viewRename(v); };
+  const t = new Date();
+  const dstr = String(t.getDate()).padStart(2, "0") + "/" + String(t.getMonth() + 1).padStart(2, "0") + "/" + t.getFullYear();
+  return '<div class="phieu">' +
+    '<div class="org">ĐẢNG BỘ TRƯỜNG ĐẠI HỌC KINH TẾ — TỔ CÔNG TÁC SỐ HÓA HỒ SƠ ĐẢNG VIÊN</div>' +
+    '<div class="phead">PHIẾU THEO DÕI TỔNG HỢP SỐ HÓA HỒ SƠ ĐẢNG VIÊN</div>' +
+    '<div class="pso">' + esc(dot).toUpperCase() + " — Tổng số: " + list.length + " hồ sơ — Ngày lập phiếu: " + dstr + "</div>" +
+    '<table class="docs"><tr><th style="width:36px">TT</th><th>Họ và tên</th><th style="width:112px">Số CCCD</th><th>Chi bộ</th><th style="width:66px">Số loại giấy tờ</th><th style="width:60px">Rà soát</th><th style="width:60px">Số hóa</th><th style="width:60px">Dò soát</th><th style="width:54px">Đạt</th><th style="width:180px">Ghi chú</th></tr>' +
+    rows + "</table>" +
+    '<p class="sum">Cách dùng: in phiếu này để theo dõi thủ công tại phòng làm việc — đánh dấu ✓ vào các cột Rà soát / Số hóa / Dò soát / Đạt khi hồ sơ hoàn thành từng bước; cột “Số loại giấy tờ” do ứng dụng điền theo checklist đã rà soát. Sau khi chốt phiếu, Tổ trưởng đối chiếu và đánh dấu giai đoạn tương ứng trong ứng dụng.</p>' +
+    '<table class="sign"><tr><td>Người lập phiếu<br><i>(Ký, ghi rõ họ tên)</i></td><td>TỔ TRƯỞNG TỔ CÔNG TÁC<br><i>(Ký, ghi rõ họ tên)</i></td></tr></table></div>';
 }
+function printTongHop(dot){
+  const css = "@page{size:A4 landscape;margin:11mm}" +
+    "body{font-family:'Times New Roman',Times,serif;font-size:12pt;color:#000;margin:0}" +
+    ".org{text-align:center;font-size:11.5pt;letter-spacing:.3px}" +
+    ".phead{text-align:center;font-weight:bold;font-size:15pt;text-transform:uppercase;margin-top:2px}" +
+    ".pso{text-align:center;font-size:12pt;margin:1px 0 8px}" +
+    "table{width:100%;border-collapse:collapse}" +
+    "table.docs th,table.docs td{border:1px solid #000;padding:4px 6px;vertical-align:middle}" +
+    "table.docs th{background:#e8e8e8;text-align:center;font-size:11.5pt}" +
+    "td.c{text-align:center}.bx{font-size:13pt;line-height:1}" +
+    ".sum{font-size:11.5pt;margin:8px 0 0}" +
+    "table.sign{margin-top:10px}table.sign td{width:50%;text-align:center;vertical-align:top;padding:0 8px;height:95px;font-size:11.5pt}";
+  const html = "<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><title>Phiếu theo dõi tổng hợp — " + esc(dot) + "</title><style>" + css + "</style></head><body>" +
+    phieuTongHopHTML(dot) +
+    "<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>";
+  const w = window.open("", "_blank");
+  if(w){ w.document.write(html); w.document.close(); toast("Đã mở phiếu theo dõi " + dot + " — chọn In hoặc Lưu PDF"); }
+  else { download("phieu-theo-doi-tong-hop-" + stripVN(dot).replace(/\s+/g, "-").toLowerCase() + ".html", html, "text/html;charset=utf-8"); toast("Trình duyệt chặn cửa sổ in — đã tải file phiếu, mở file đó để in"); }
+}
+function exportTongHop(){
+  const counts = DOTS.map(d => DB.members.filter(m => m.dot === d).length);
+  const noDot = DB.members.filter(m => !m.dot).length;
+  openModal("<h3>Xuất phiếu theo dõi tổng hợp theo đợt</h3><p class='small'>Chọn đợt để in phiếu theo dõi thủ công (khổ A4 ngang):</p>" +
+    DOTS.map((d, i) => '<button class="btn blue" style="margin:0 6px 6px 0" data-dot="' + d + '">' + d + " (" + counts[i] + " hồ sơ)</button>").join("") +
+    (noDot ? '<button class="btn" style="margin:0 6px 6px 0" data-dot="Chưa chia đợt">Chưa chia đợt (' + noDot + " hồ sơ)</button>" : "") +
+    '<div class="row"><button class="btn" onclick="closeModal()">Đóng</button></div>');
+  document.querySelectorAll("[data-dot]").forEach(b => b.onclick = () => { closeModal(); printTongHop(b.dataset.dot); });
+}
+
 
 /* ================= BÀN GIAO & SAO LƯU ================= */
 function download(name, text, type){
@@ -1269,10 +1221,9 @@ function changePinModal(){
 function demoSeed(){
   const cb = n => DB.chibos.find(c => c.name.includes(n)).id;
   const mk = (hoten, cccd, chiboId, doiTuong, dot, stage, docs) => ({id: uid() + cccd, hoten, cccd, chiboId, doiTuong, dot, note: "", stage, docs, history: [{ts: nowStr(), user: "Hệ thống (dữ liệu mẫu)", role: "", action: "Tạo hồ sơ mẫu", note: ""}]});
-  const D = (paper, n) => { const files = []; for(let i = 1; i <= n; i++) files.push(""); return {paper, files}; };
-  const full = {}; [1,2,3,4,5,7,37,43,45,46,47,50,52,61].forEach(s => full[s] = D(true, 1));
-  Object.keys(full).forEach(s => { const d = full[s]; d.files = d.files.map((_, i) => docFileName(+s, i + 1, d.files.length)); });
-  const part = {}; [1,2,3,5,37,43].forEach(s => part[s] = D(true, 1)); [1,2,3].forEach(s => part[s].files = [docFileName(s, 1, 1)]);
+  const D = (paper) => ({paper});
+  const full = {}; [1,2,3,4,5,7,37,43,45,46,47,50,52,61].forEach(s => full[s] = D(true));
+  const part = {}; [1,2,3,5,37,43].forEach(s => part[s] = D(true));
   DB.members = [
     mk("Nguyễn Văn An", "046082001234", cb("Quản trị Kinh doanh"), 2, "Đợt 1", 8, full),
     mk("Trần Thị Bình", "046185002345", cb("Quản trị Kinh doanh"), 3, "Đợt 1", 3, full),
