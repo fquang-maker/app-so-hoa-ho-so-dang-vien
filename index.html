@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý số hóa hồ sơ đảng viên — Đảng bộ Trường ĐH Kinh tế</title>
+<style>
+:root{--red:#a4123f;--red2:#c0392b;--blue:#1f6fb2;--green:#2e8b57;--orange:#d97c06;--purple:#6c3fa0;--ink:#1c2430;--mut:#5b6675;--line:#d8dee7;--bg:#f2f4f8;--card:#fff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:14.5px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #bcd6f2;border-color:var(--blue)}
+.btn{display:inline-block;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:8px;font-size:14px;font-weight:600;text-decoration:none}
+.btn:hover{filter:brightness(.97)}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.green{background:var(--green);border-color:var(--green);color:#fff}
+.btn.orange{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn.purple{background:var(--purple);border-color:var(--purple);color:#fff}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.danger{color:#b00020;border-color:#e3b3ba}
+/* Login */
+#loginWrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.loginCard{background:var(--card);border-radius:14px;box-shadow:0 10px 34px rgba(20,30,60,.14);max-width:430px;width:100%;padding:30px 30px 24px}
+.loginCard h1{color:var(--red);font-size:21px;text-align:center;line-height:1.35}
+.loginCard .sub{text-align:center;color:var(--mut);font-size:13.5px;margin:8px 0 20px;line-height:1.5}
+.loginCard label{display:block;font-weight:600;font-size:13.5px;margin:12px 0 5px}
+.loginCard input,.loginCard select{width:100%}
+.loginCard .btn{width:100%;margin-top:18px;padding:11px}
+.err{background:#fdecec;color:#8f1020;border:1px solid #f3c2c8;border-radius:8px;padding:9px 12px;font-size:13.5px;margin-top:12px;display:none}
+.note{font-size:12.5px;color:var(--mut);margin-top:14px;line-height:1.55}
+/* Layout */
+#appWrap{display:none}
+header.top{background:var(--red);color:#fff;padding:10px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header.top .ttl{font-weight:700;font-size:16.5px}
+header.top .who{margin-left:auto;font-size:13.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header.top .who .role{background:rgba(255,255,255,.18);padding:3px 10px;border-radius:20px;font-weight:600}
+header.top button{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)}
+nav.tabs{background:#fff;border-bottom:1px solid var(--line);padding:0 12px;display:flex;gap:2px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+nav.tabs a{padding:11px 13px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;border-bottom:3px solid transparent}
+nav.tabs a.on{color:var(--red);border-bottom-color:var(--red)}
+nav.tabs a .bdg{background:var(--red);color:#fff;border-radius:12px;font-size:11.5px;padding:1px 7px;margin-left:5px;vertical-align:2px}
+main{max-width:1240px;margin:0 auto;padding:18px 14px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.card h2{font-size:17px;margin-bottom:10px;color:var(--ink)}
+.card h3{font-size:15px;margin:14px 0 8px}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .n{font-size:27px;font-weight:800}
+.kpi .l{color:var(--mut);font-size:13px;margin-top:2px;line-height:1.4}
+.bar{height:10px;background:#e8edf3;border-radius:6px;overflow:hidden;margin-top:6px}
+.bar>i{display:block;height:100%;background:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef3f9;font-size:13.5px}
+td.num,th.num{text-align:center}
+.tag{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap}
+.t0{background:#7a8699}.t1{background:var(--blue)}.t2{background:#3f8fbf}.t3{background:var(--orange)}.t4{background:#b00020}.t5{background:var(--purple)}.t6{background:#7a4fa3}.t7{background:#4c9a6c}.t8{background:var(--green)}
+.ok{color:var(--green);font-weight:700}.bad{color:#b00020;font-weight:700}.warn{color:var(--orange);font-weight:700}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.filters>*{flex:0 1 auto}
+.filters input[type=search]{min-width:230px}
+.pipe{display:flex;gap:0;flex-wrap:wrap;margin:10px 0}
+.pipe .st{flex:1;min-width:96px;text-align:center;padding:8px 4px;font-size:12px;font-weight:700;background:#eef1f5;color:var(--mut);border:1px solid var(--line);position:relative}
+.pipe .st:first-child{border-radius:8px 0 0 8px}.pipe .st:last-child{border-radius:0 8px 8px 0}
+.pipe .st.done{background:#dcefe4;color:#14532d}
+.pipe .st.cur{background:var(--red);color:#fff}
+.docgrp{border:1px solid var(--line);border-radius:10px;margin-bottom:12px;overflow:hidden}
+.docgrp>h4{padding:9px 13px;font-size:14px;color:#fff}
+.docrow{display:flex;gap:10px;align-items:flex-start;padding:7px 13px;border-top:1px solid #edf0f4;font-size:14px}
+.docrow:first-of-type{border-top:none}
+.docrow .stt{font-weight:800;color:var(--mut);min-width:30px}
+.docrow .nm{flex:1;line-height:1.4}
+.docrow .files{font-size:12.5px;color:var(--blue);line-height:1.5}
+.docrow label{display:flex;gap:5px;align-items:center;font-size:13px;white-space:nowrap;cursor:pointer}
+.docrow input[type=checkbox]{width:16px;height:16px}
+.hist{font-size:13px;color:var(--mut);line-height:1.7}
+.hist b{color:var(--ink)}
+.modal{position:fixed;inset:0;background:rgba(15,20,35,.5);display:none;align-items:flex-start;justify-content:center;padding:30px 14px;z-index:50;overflow:auto}
+.modal.open{display:flex}
+.modal .box{background:#fff;border-radius:12px;max-width:680px;width:100%;padding:20px 22px}
+.modal h3{margin-bottom:12px;font-size:16.5px}
+.modal label{display:block;font-weight:600;font-size:13.5px;margin:10px 0 4px}
+.modal input,.modal select,.modal textarea{width:100%}
+.modal .row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#20303f;color:#fff;padding:11px 20px;border-radius:10px;font-size:14px;display:none;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.small{font-size:12.5px;color:var(--mut);line-height:1.55}
+.kv{display:grid;grid-template-columns:170px 1fr;gap:5px 14px;font-size:14.5px;line-height:1.5}
+.kv dt{color:var(--mut)}.kv dd{font-weight:600}
+@media(max-width:760px){.kv{grid-template-columns:1fr}.pipe .st{min-width:70px;font-size:10.5px}}
+</style>
+</head>
+<body>
+
+<div id="loginWrap">
+  <div class="loginCard">
+    <h1>SỐ HÓA HỒ SƠ ĐẢNG VIÊN</h1>
+    <div class="sub">Tổ công tác số hóa hồ sơ đảng viên — Đảng bộ Trường Đại học Kinh tế<br>(theo Quyết định số 24-QĐ/ĐU, ngày 01/12/2026)<br>Ứng dụng chạy nội bộ, không cần Internet.</div>
+    <label>Người dùng</label>
+    <select id="lgUser"></select>
+    <label>Mã PIN</label>
+    <input id="lgPin" type="password" inputmode="numeric" placeholder="Nhập mã PIN" autocomplete="off">
+    <button class="btn pri" id="lgBtn">Đăng nhập</button>
+    <div class="err" id="lgErr"></div>
+    <div class="note">PIN mặc định lần đầu: <b>123456</b> — hãy đổi PIN sau khi đăng nhập (mục “Tài khoản”). Phân quyền theo nhiệm vụ tại Quyết định 24-QĐ/ĐU và bản phân công của Tổ trưởng.</div>
+  </div>
+</div>
+
+<div id="appWrap">
+  <header class="top">
+    <div class="ttl">📁 Số hóa hồ sơ đảng viên — Đảng bộ Trường ĐH Kinh tế</div>
+    <div class="who">
+      <span id="syncChip" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);padding:3px 10px;border-radius:20px;font-size:12.5px">💾 Chế độ máy lẻ</span>
+      <span id="whoName"></span><span class="role" id="whoRole"></span>
+      <button class="btn sm" id="btnPin">Đổi PIN</button>
+      <button class="btn sm" id="btnOut">Đăng xuất</button>
+    </div>
+  </header>
+  <nav class="tabs" id="tabs"></nav>
+  <main id="view"></main>
+</div>
+
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= DỮ LIỆU CHUẨN ================= */
+const DOC_TYPES = [
+[1,"Lý lịch của người xin vào Đảng",1],[2,"Lý lịch đảng viên",1],[3,"Phiếu đảng viên",1],[4,"Phiếu bổ sung hồ sơ đảng viên",1],
+[5,"Quyết định kết nạp đảng viên",1],[6,"Quyết định kết nạp lại người vào Đảng (của cấp ủy có thẩm quyền)",1],
+[7,"Quyết định công nhận đảng viên chính thức",1],[8,"Quyết định của cấp ủy có thẩm quyền xóa tên đảng viên dự bị",1],
+[9,"Quyết định công nhận đảng viên sau khi khắc phục, thực hiện đúng quy định về thẩm quyền, thủ tục kết nạp đảng viên",1],
+[10,"Quyết định công nhận đảng viên chính thức sau khi khắc phục, thực hiện đúng quy định về thẩm quyền, thủ tục",1],
+[11,"Quyết định hủy quyết định kết nạp đảng viên sai quy định, không đúng tiêu chuẩn, điều kiện",1],
+[12,"Quyết định hủy quyết định kết nạp lại đảng viên sai quy định, không đúng tiêu chuẩn, điều kiện",1],
+[13,"Quyết định hủy quyết định công nhận đảng viên chính thức sai quy định, không đúng tiêu chuẩn, điều kiện",1],
+[14,"Quyết định khôi phục quyền của đảng viên",1],[15,"Quyết định nối lại sinh hoạt đảng của đảng viên",1],
+[16,"Quyết định xóa tên trong danh sách đảng viên (theo Điều 8 Điều lệ Đảng)",1],[17,"Quyết định cho đảng viên ra khỏi Đảng",1],
+[18,"Giấy xác nhận tuổi Đảng",1],[19,"Quyết định phát thẻ đảng viên cho cá nhân đảng viên",1],
+[20,"Quyết định tặng Huy hiệu Đảng đối với cá nhân đảng viên",1],[21,"Quyết định truy tặng Huy hiệu Đảng đối với cá nhân đảng viên",1],
+[22,"Quyết định kỷ luật Đảng",1],[23,"Quyết định khen thưởng",1],[24,"Quyết định đình chỉ sinh hoạt đảng",1],
+[25,"Quyết định đình chỉ cấp ủy",1],[26,"Quyết định gia hạn đình chỉ sinh hoạt đảng",1],[27,"Quyết định gia hạn đình chỉ cấp ủy",1],
+[28,"Quyết định giải quyết khiếu nại",1],[29,"Quyết định giải quyết tố cáo",1],
+[30,"Quyết định đình chỉ chức vụ trong đảng đối với cá nhân",1],[31,"Quyết định cho trở lại sinh hoạt cấp ủy (hoặc sinh hoạt đảng)",1],
+[32,"Thông báo kết luận giải quyết tố cáo",1],[33,"Thông báo về việc không giải quyết khiếu nại kỷ luật đảng",1],
+[34,"Kết luận kiểm tra của Ủy ban Kiểm tra/Đoàn kiểm tra khi có dấu hiệu vi phạm",1],
+[35,"Kết luận minh oan/không vi phạm của cơ quan có thẩm quyền",1],[36,"Quyết định kỷ luật hành chính (khiển trách/cảnh cáo/hạ bậc lương/giáng chức/cách chức/buộc thôi việc)",1],
+[37,"Đơn xin vào Đảng",2],[38,"Giấy chứng nhận học lớp nhận thức về Đảng",2],[39,"Giấy giới thiệu người vào Đảng",2],
+[40,"Nghị quyết giới thiệu đoàn viên ưu tú vào Đảng",2],[41,"Nghị quyết giới thiệu đoàn viên công đoàn vào Đảng",2],
+[42,"Tổng hợp ý kiến nhận xét của các đoàn thể chính trị - xã hội nơi sinh hoạt và chi ủy (hoặc chi bộ) nơi cư trú đối với người vào Đảng",2],
+[43,"Nghị quyết đề nghị kết nạp đảng viên của chi bộ",2],
+[44,"Báo cáo về việc thẩm định nghị quyết của chi bộ đề nghị kết nạp đảng viên của đảng ủy bộ phận",2],
+[45,"Nghị quyết đề nghị kết nạp đảng viên của đảng ủy cơ sở",2],[46,"Giấy chứng nhận học lớp đảng viên mới",2],
+[47,"Bản tự kiểm điểm của đảng viên dự bị (đề nghị công nhận đảng viên chính thức)",2],
+[48,"Bản nhận xét đảng viên dự bị của đảng viên được phân công giúp đỡ",2],
+[49,"Tổng hợp ý kiến nhận xét của các đoàn thể chính trị - xã hội nơi sinh hoạt và chi ủy (hoặc chi bộ) nơi cư trú đối với đảng viên dự bị",2],
+[50,"Nghị quyết đề nghị công nhận đảng viên chính thức của chi bộ",2],
+[51,"Báo cáo về việc thẩm định nghị quyết của chi bộ đề nghị công nhận đảng viên chính thức của đảng ủy bộ phận",2],
+[52,"Nghị quyết đề nghị công nhận đảng viên chính thức của đảng ủy cơ sở",2],
+[53,"Giấy chứng nhận người vào Đảng đang trong thời gian được tổ chức đảng giúp đỡ, xem xét kết nạp của cấp ủy cơ sở",2],
+[54,"Giấy giới thiệu sinh hoạt đảng chính thức",2],[55,"Giấy giới thiệu sinh hoạt đảng tạm thời",2],
+[56,"Giấy giới thiệu sinh hoạt đảng ra ngoài nước",2],[57,"Phiếu công tác chính thức ngoài nước",2],
+[58,"Phiếu công tác tạm thời ngoài nước",2],[59,"Giấy giới thiệu sinh hoạt đảng nội bộ",2],
+[60,"Phiếu báo đảng viên chuyển sinh hoạt đảng chính thức",2],
+[61,"Bản tự kiểm điểm hằng năm (3 năm gần nhất) và khi chuyển sinh hoạt đảng",2],
+[62,"Bản tự kiểm điểm tại thời điểm chuyển sinh hoạt đảng (có nhận xét của chi bộ)",2],
+[63,"Bản kiểm điểm trong thời gian sinh hoạt đảng ở nước ngoài (có xác nhận cấp ủy ngoài nước)",2],
+[64,"Quyết định biểu dương đảng viên bằng văn bản hoặc ghi trong nghị quyết chi bộ",2],
+[65,"Bản tự kiểm điểm của đảng viên vi phạm trong quá trình xem xét kỷ luật",2],
+[66,"Thông báo vi phạm của cơ quan pháp luật/bản sao bản án hình sự gửi cấp ủy",2],
+[67,"Quyết định giải quyết khiếu nại về kỷ luật hành chính",2],[68,"Bản án hình sự có hiệu lực pháp luật (bản sao có chứng thực)",2],
+[69,"Kết luận thanh tra/kiểm toán liên quan đến cá nhân đảng viên",2],[70,"Bằng/chứng chỉ lý luận chính trị (sơ cấp/trung cấp/cao cấp/cử nhân)",2],
+[71,"Quyết định cấp lại Huy hiệu Đảng bị mất đối với cá nhân đảng viên",2],
+[72,"Quyết định cấp lại thẻ đảng viên bị mất cho cá nhân đảng viên",2],
+[73,"Quyết định đổi lại thẻ đảng viên bị hỏng, bị sai cho cá nhân đảng viên",2],
+[74,"Quyết định của Tòa án nhân dân/Trích lục hộ tịch về thay đổi họ tên",2],
+[75,"Khai sinh gốc/Kết luận đính chính ngày tháng năm sinh của cơ quan có thẩm quyền",2],
+[76,"Xác nhận của UBND/cơ quan công an về thay đổi quê quán, nơi cư trú",2],
+[77,"Quyết định xác định lại dân tộc của UBND cấp tỉnh",2],[78,"Kết luận hủy văn bằng/xác định văn bằng không hợp lệ",2],
+[79,"Đơn xin miễn công tác và sinh hoạt đảng",2],
+[80,"Giấy xác nhận của cơ sở y tế có thẩm quyền (khi miễn vì lý do sức khỏe)",2],
+[81,"Nghị quyết chi bộ về việc cho đảng viên miễn công tác và sinh hoạt đảng",2],
+[82,"Văn bản bổ sung lý lịch sau khi về nước",2],[83,"Giấy chứng tử của đảng viên",2],
+[84,"Bản tường trình về việc mất hồ sơ đảng viên kèm bản kiểm điểm trách nhiệm",2],
+[85,"Phiếu đảng viên cũ (các phiên bản trước - không hủy, lưu làm lịch sử)",2],
+[86,"Các văn bằng, chứng chỉ chuyên môn, nghiệp vụ, ngoại ngữ, tin học, bồi dưỡng chức danh, ngạch, chứng chỉ hành nghề (bản sao có chứng thực)",3],
+[87,"Các quyết định điều động, bổ nhiệm…",3],[88,"Quyết định nghỉ hưu",3],[89,"Quyết định nghỉ mất sức lao động",3],
+[90,"Quyết định phục viên / chuyển ngành (lực lượng vũ trang)",3],[91,"Quyết định xuất ngũ (lực lượng vũ trang)",3],
+[92,"Công văn của cấp ủy cơ sở giới thiệu người vào Đảng đã được chi bộ, đảng ủy cơ sở làm thủ tục đề nghị kết nạp Đảng",3],
+[93,"Công văn của cấp ủy có thẩm quyền giới thiệu người vào Đảng đã được cấp ủy cơ sở làm thủ tục đề nghị kết nạp đảng",3],
+[94,"Công văn giới thiệu người vào Đảng đã được cấp ủy có thẩm quyền ra quyết định kết nạp Đảng",3],
+[95,"Công văn giới thiệu người vào Đảng đã được cấp ủy có thẩm quyền ra quyết định kết nạp vào Đảng nhưng chuyển ra ngoài đảng bộ cấp xã (tương đương)",3],
+[96,"Giấy giới thiệu (của đảng ủy, chi ủy cơ sở) cử đảng viên hoặc cấp ủy viên đi thẩm tra lý lịch của người vào Đảng",3],
+[97,"Công văn đề nghị thẩm tra lý lịch của người vào Đảng",3],
+[98,"Công văn chỉ đạo việc làm lại, thực hiện đúng các quy định về thẩm quyền, thủ tục xem xét, quyết định kết nạp đảng viên",3],
+[99,"Công văn chỉ đạo việc làm lại, thực hiện đúng các quy định về thẩm quyền, thủ tục công nhận đảng viên chính thức",3],
+[100,"Phiếu báo đảng viên được công nhận chính thức",3],[101,"Phiếu báo đảng viên ra khỏi Đảng",3],
+[102,"Phiếu báo đảng viên từ trần",3],[103,"Tờ khai đề nghị tặng Huy hiệu Đảng",3],[104,"Tờ khai đề nghị truy tặng Huy hiệu Đảng",3]
+];
+const DOCMAP = {}; DOC_TYPES.forEach(d => DOCMAP[d[0]] = {stt:d[0], name:d[1], pri:d[2]});
+const CORE_DOCS = [1,2,3,5,7];
+const STAGES = [
+ {n:"Mới nhập — chờ rà soát", cls:"t0", owner:"A"},
+ {n:"Đã rà soát — chờ số hóa", cls:"t1", owner:"B"},
+ {n:"Đang số hóa", cls:"t2", owner:"B"},
+ {n:"Chờ kiểm tra chất lượng", cls:"t3", owner:"C"},
+ {n:"KTCL không đạt — trả lại", cls:"t4", owner:"B"},
+ {n:"Đạt KTCL — chờ ký số", cls:"t5", owner:"D"},
+ {n:"Đã ký số — chờ cập nhật CSDL", cls:"t6", owner:"D"},
+ {n:"Đã lên CSDL — chờ hoàn trả", cls:"t7", owner:"A"},
+ {n:"Hoàn thành", cls:"t8", owner:""}
+];
+const ROLES = {admin:"Tổ trưởng", A:"Nhóm A — Rà soát & Giao nhận", B:"Nhóm B — Số hóa", C:"Nhóm C — Kiểm tra chất lượng", D:"Nhóm D — Ký số & Hệ thống"};
+const DOI_TUONG = {1:"(1) Cán bộ diện cấp ủy quản lý",2:"(2) Lãnh đạo, quản lý chủ chốt",3:"(3) Hồ sơ dùng thường xuyên",4:"(4) Hồ sơ còn lại"};
+
+/* ================= TIỆN ÍCH ================= */
+const $ = s => document.querySelector(s);
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function stripVN(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D")}
+function docFileName(stt, idx, total){
+  /* Phụ lục 2 KH 21: [STT].[Tên tài liệu không dấu].[SoThuTu].pdf — viết hoa chữ cái đầu, còn lại chữ thường (theo ví dụ tại Phụ lục 2); SoThuTu chỉ có khi tài liệu cùng loại có nhiều tệp */
+  let nm = stripVN(DOCMAP[stt].name).replace(/[/\\:*?"<>|(),]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  nm = nm.charAt(0).toUpperCase() + nm.slice(1);
+  return String(stt).padStart(2, "0") + "." + nm + (total > 1 ? "." + idx : "") + ".pdf";
+}
+function personFolder(m){
+  const ten = stripVN(m.hoten).replace(/[^a-zA-Z ]/g,"").split(/\s+/).filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+  return (m.cccd || "..........") + "_" + ten;
+}
+function chiboFolder(cb){ return cb && cb.code ? cb.code : "[M1].[M2].[M3].[M4].[M5]"; }
+function hashPin(pin){ let h = 0x811c9dc5; const s = "sohoa::" + pin; for(let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return "h" + h.toString(16); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function nowStr(){ const d = new Date(); const p = n => String(n).padStart(2,"0"); return p(d.getDate()) + "/" + p(d.getMonth()+1) + "/" + d.getFullYear() + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.style.display = "block"; setTimeout(()=>t.style.display="none", 2600); }
+function openModal(html){ $("#modalBox").innerHTML = html; $("#modal").classList.add("open"); }
+function closeModal(){ $("#modal").classList.remove("open"); }
+document.addEventListener("click", e => { if(e.target.id === "modal") closeModal(); });
+
+/* ================= DỮ LIỆU / LƯU TRỮ ================= */
+const DBKEY = "sohoa_db_v1";
+let DB = null, ME = null;
+/* Mã thư mục chi bộ chính thức — nguồn: Báo cáo chuẩn hóa dữ liệu 30/11/2026 (Đảng bộ Trường ĐH Kinh tế: 46.CS048.TT006) */
+const CHIBO_CODES = [
+  ["Chi bộ Phòng Tổ chức - Hành chính","46.CS048.TT006.CB013"],
+  ["Chi bộ Phòng Kế hoạch - Tài chính","46.CS048.TT006.CB012"],
+  ["Chi bộ Phòng Đào tạo và Hỗ trợ người học","46.CS048.TT006.CB011"],
+  ["Chi bộ Phòng Khoa học Công nghệ - Hợp tác quốc tế","46.CS048.TT006.CB010"],
+  ["Chi bộ Phòng Khảo thí - Đảm bảo chất lượng giáo dục","46.CS048.TT006.CB009"],
+  ["Chi bộ Phòng Truyền thông và Tuyển sinh","46.CS048.TT006.CB008"],
+  ["Chi bộ Khoa Quản trị kinh doanh","46.CS048.TT006.CB007"],
+  ["Chi bộ Khoa Kế toán - Tài chính","46.CS048.TT006.CB006"],
+  ["Chi bộ Khoa Marketing và Thương mại","46.CS048.TT006.CB005"],
+  ["Chi bộ Khoa Kinh tế và Phát triển","46.CS048.TT006.CB004"],
+  ["Chi bộ Khoa Kinh tế chính trị","46.CS048.TT006.CB003"],
+  ["Chi bộ Khoa Hệ thống thông tin kinh tế","46.CS048.TT006.CB002"],
+  ["Chi bộ Sinh viên","46.CS048.TT006.CB001"]
+];
+function codeKey(name){ return stripVN(name || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter(w => w && w !== "va").sort().join(" "); }
+function officialCode(name){ const k = codeKey(name); const f = CHIBO_CODES.find(([n]) => codeKey(n) === k); return f ? f[1] : ""; }
+function backfillChiboCodes(){
+  let changed = false;
+  DB.chibos.forEach(c => { if(!c.code){ const oc = officialCode(c.name); if(oc){ c.code = oc; changed = true; } } });
+  CHIBO_CODES.forEach(([n, code]) => {
+    if(!DB.chibos.some(c => codeKey(c.name) === codeKey(n))){ DB.chibos.push({id: uid() + Math.random().toString(36).slice(2, 6), name: n, code}); changed = true; }
+  });
+  return changed;
+}
+function seedDB(){
+  const U = (name, username, role, chibo) => ({id: uid()+username, name, username, pin: hashPin("123456"), role, chibo, active:true});
+  const CB = (name) => ({id: uid()+Math.random().toString(36).slice(2,6), name, code: officialCode(name)});
+  const chibos = ["Chi bộ Khoa Quản trị Kinh doanh","Chi bộ Khoa Kinh tế và Phát triển","Chi bộ Khoa Hệ thống thông tin kinh tế",
+    "Chi bộ Khoa Kinh tế chính trị","Chi bộ Khoa Kế toán – Tài chính","Chi bộ Khoa Marketing và Thương mại",
+    "Chi bộ Phòng Tổ chức – Hành chính","Chi bộ Phòng Khảo thí – Bảo đảm chất lượng giáo dục","Chi bộ Phòng Kế hoạch – Tài chính",
+    "Chi bộ Phòng Đào tạo và Hỗ trợ người học",
+    "Chi bộ Phòng Khoa học, Công nghệ và Hợp tác quốc tế","Chi bộ Phòng Truyền thông và Tuyển sinh","Chi bộ Sinh viên"].map(CB);
+  const cb = n => chibos.find(c => c.name === n).id;
+  const users = [
+    U("Hầu Nguyễn Anh Thư","anh.thu","admin",""),
+    U("Hoàng Thị Kim Tuyến","tuyen.htk","A",cb("Chi bộ Phòng Tổ chức – Hành chính")),
+    U("Cái Thị Thanh Lâm","lam.ctt","A",cb("Chi bộ Phòng Khảo thí – Bảo đảm chất lượng giáo dục")),
+    U("Trần Hà Thành Trung","trung.tht","A",cb("Chi bộ Phòng Kế hoạch – Tài chính")),
+    U("Nguyễn Ánh Dương","duong.na","B",cb("Chi bộ Khoa Quản trị Kinh doanh")),
+    U("Nguyễn Thị Vĩnh Hằng","hang.ntv","B",cb("Chi bộ Khoa Kinh tế và Phát triển")),
+    U("Đặng Thị Yến","yen.dt","B",cb("Chi bộ Khoa Hệ thống thông tin kinh tế")),
+    U("Nguyễn Thế Thìn","thin.nt","B",cb("Chi bộ Khoa Kinh tế chính trị")),
+    U("Nguyễn Ngọc Thủy","thuy.nn","B",cb("Chi bộ Khoa Kế toán – Tài chính")),
+    U("Trần Thị Hoài","hoai.tt","B",cb("Chi bộ Khoa Marketing và Thương mại")),
+    U("Lâm Hoàng My","my.lh","C",cb("Chi bộ Phòng Khoa học, Công nghệ và Hợp tác quốc tế")),
+    U("Nguyễn Thị Ngọc Tú","tu.ntn","C",cb("Chi bộ Sinh viên")),
+    U("Phạm Thị Thùy Trang","trang.ptt","C",cb("Chi bộ Sinh viên")),
+    U("Phan Vũ Quang","quang.pv","D",cb("Chi bộ Phòng Truyền thông và Tuyển sinh")),
+    U("Nguyễn Trạch Công","cong.nt","D",cb("Chi bộ Sinh viên"))
+  ];
+  return { users, chibos, members: [], created: new Date().toISOString() };
+}
+function loadDB(){
+  try { const raw = localStorage.getItem(DBKEY); if(raw){ DB = JSON.parse(raw); const c1 = backfillChiboCodes(); const c2 = normalizeAllFileNames(); if(c1 || c2) saveDB(); return; } } catch(e){}
+  DB = seedDB(); saveDB();
+}
+function saveDB(){ localStorage.setItem(DBKEY, JSON.stringify(DB)); if(typeof syncSaveSoon === "function") syncSaveSoon(); }
+function chiboById(id){ return DB.chibos.find(c => c.id === id); }
+function userById(id){ return DB.users.find(u => u.id === id); }
+function canDo(action){
+  if(!ME) return false;
+  if(ME.role === "admin") return true;
+  const P = {
+    manageMembers: ["A"], review: ["A"], returnDossier: ["A"],
+    digitize: ["B"], quality: ["C"], sign: ["D"], backup: ["D"]
+  };
+  return (P[action] || []).includes(ME.role);
+}
+/* ================= HỒ SƠ: TÍNH TOÁN & LUÂN CHUYỂN ================= */
+function docState(m, stt){ return (m.docs && m.docs[stt]) || {paper:false, files:[]}; }
+function setDoc(m, stt, patch){ m.docs = m.docs || {}; m.docs[stt] = Object.assign(docState(m, stt), patch); }
+function completeness(m){
+  let paper = 0, scanned = 0; const missing = [], coreMissing = [];
+  DOC_TYPES.forEach(([stt]) => { const d = docState(m, stt); if(d.paper){ paper++; if(d.files && d.files.length) scanned++; else missing.push(stt); } });
+  if(m.stage > 0) CORE_DOCS.forEach(stt => { if(!docState(m, stt).paper) coreMissing.push(stt); });
+  return { paper, scanned, missing, coreMissing,
+    done: paper > 0 && missing.length === 0 && coreMissing.length === 0 };
+}
+function addHist(m, action, note){
+  m.history = m.history || [];
+  m.history.unshift({ts: nowStr(), user: ME ? ME.name : "—", role: ME ? ME.role : "", action, note: note || ""});
+  m.updatedAt = Date.now();
+}
+function moveStage(m, to, note){
+  const from = m.stage;
+  m.stage = to;
+  addHist(m, "Chuyển giai đoạn: " + STAGES[from].n + " → " + STAGES[to].n, note || "");
+  saveDB();
+}
+function stageTag(s){ const st = STAGES[s]; return '<span class="tag ' + st.cls + '">' + st.n + "</span>"; }
+function inboxCount(role){
+  if(!role) return 0;
+  return DB.members.filter(m => STAGES[m.stage].owner === role).length;
+}
+
+/* ================= ĐĂNG NHẬP ================= */
+function fillLogin(){
+  const sel = $("#lgUser");
+  sel.innerHTML = DB.users.filter(u => u.active).map(u =>
+    '<option value="' + u.id + '">' + esc(u.name) + " — " + esc(ROLES[u.role]) + "</option>").join("");
+}
+function doLogin(){
+  const u = userById($("#lgUser").value);
+  const pin = $("#lgPin").value.trim();
+  const err = $("#lgErr");
+  if(!u || u.pin !== hashPin(pin)){ err.textContent = "Mã PIN chưa đúng. Kiểm tra lại hoặc liên hệ Tổ trưởng."; err.style.display = "block"; return; }
+  ME = u; sessionStorage.setItem("sohoa_user", u.id);
+  err.style.display = "none"; $("#lgPin").value = "";
+  enterApp();
+}
+function enterApp(){
+  $("#loginWrap").style.display = "none";
+  $("#appWrap").style.display = "block";
+  $("#whoName").textContent = ME.name;
+  $("#whoRole").textContent = ROLES[ME.role];
+  renderTabs(); route();
+}
+function doLogout(){
+  ME = null; sessionStorage.removeItem("sohoa_user");
+  $("#appWrap").style.display = "none"; $("#loginWrap").style.display = "flex"; fillLogin();
+}
+
+/* ================= ĐIỀU HƯỚNG ================= */
+const TABS = [
+  ["#/tongquan", "Tổng quan"],
+  ["#/hoso", "Danh sách hồ sơ"],
+  ["#/doiten", "Đổi tên file"],
+  ["#/bangiao", "Bàn giao & Sao lưu"],
+  ["#/quantri", "Quản trị"]
+];
+function renderTabs(){
+  const cur = location.hash || "#/tongquan";
+  $("#tabs").innerHTML = TABS.map(([h, l]) => {
+    let bdg = "";
+    if(h === "#/hoso" && ME.role !== "admin"){
+      const n = inboxCount(ME.role);
+      if(n) bdg = '<span class="bdg">' + n + "</span>";
+    }
+    return '<a href="' + h + '" class="' + (cur.startsWith(h) ? "on" : "") + '">' + l + bdg + "</a>";
+  }).join("");
+}
+function route(){
+  if(!ME) return;
+  renderTabs();
+  const h = location.hash || "#/tongquan";
+  const v = $("#view");
+  if(h.startsWith("#/hoso/")) viewDetail(v, h.split("/")[2]);
+  else if(h.startsWith("#/hoso")) viewList(v);
+  else if(h.startsWith("#/doiten")) viewRename(v);
+  else if(h.startsWith("#/bangiao")) viewTransfer(v);
+  else if(h.startsWith("#/quantri")) viewAdmin(v);
+  else viewDashboard(v);
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+
+/* ================= TỔNG QUAN ================= */
+function viewDashboard(v){
+  const total = DB.members.length;
+  const byStage = STAGES.map((s, i) => DB.members.filter(m => m.stage === i).length);
+  const done = byStage[8];
+  const pct = total ? Math.round(done * 100 / total) : 0;
+  const thieu = DB.members.filter(m => { const c = completeness(m); return m.stage > 0 && (c.missing.length || c.coreMissing.length); }).length;
+  const myInbox = ME.role === "admin" ? DB.members.filter(m => m.stage < 8).length : inboxCount(ME.role);
+  let cbRows = DB.chibos.map(cb => {
+    const ms = DB.members.filter(m => m.chiboId === cb.id);
+    if(!ms.length) return "";
+    const d = ms.filter(m => m.stage === 8).length;
+    const p = Math.round(d * 100 / ms.length);
+    return "<tr><td>" + esc(cb.name) + '</td><td class="num">' + ms.length + '</td><td class="num">' + d +
+      '</td><td style="min-width:170px"><div class="bar"><i style="width:' + p + '%"></i></div></td><td class="num"><b>' + p + "%</b></td></tr>";
+  }).join("");
+  let dotRows = [...new Set(DB.members.map(m => m.dot || "Chưa chia đợt"))].sort().map(dt => {
+    const ms = DB.members.filter(m => (m.dot || "Chưa chia đợt") === dt);
+    const d = ms.filter(m => m.stage === 8).length;
+    return "<tr><td>" + esc(dt) + '</td><td class="num">' + ms.length + '</td><td class="num">' + d + '</td><td class="num">' + Math.round(d * 100 / ms.length) + "%</td></tr>";
+  }).join("");
+  v.innerHTML =
+  '<div class="grid kpis">' +
+    kpi(total, "Tổng số hồ sơ đảng viên") +
+    kpi(done, "Đã hoàn thành (đã hoàn trả hồ sơ giấy)") +
+    kpi(pct + "%", "Tỷ lệ hoàn thành chung") +
+    kpi(thieu, "Hồ sơ còn thiếu thành phần") +
+    kpi(myInbox, ME.role === "admin" ? "Hồ sơ đang xử lý (toàn tổ)" : "Hồ sơ đang chờ " + ROLES[ME.role].split("—")[0].trim() + " xử lý") +
+  "</div>" +
+  '<div class="card"><h2>Tiến độ theo giai đoạn</h2><table><tr><th>Giai đoạn</th><th style="width:110px">Số hồ sơ</th><th>Đầu mối xử lý</th></tr>' +
+    STAGES.map((s, i) => "<tr><td>" + stageTag(i) + '</td><td class="num"><b>' + byStage[i] + '</b></td><td>' + (s.owner ? ROLES[s.owner] : "—") + "</td></tr>").join("") +
+  "</table></div>" +
+  (cbRows ? '<div class="card"><h2>Tiến độ theo chi bộ</h2><table><tr><th>Chi bộ</th><th style="width:80px">Tổng số</th><th style="width:90px">Hoàn thành</th><th>Tiến độ</th><th style="width:70px">%</th></tr>' + cbRows + "</table></div>" : "") +
+  (dotRows ? '<div class="card"><h2>Tiến độ theo đợt</h2><table><tr><th>Đợt</th><th style="width:90px">Tổng số</th><th style="width:90px">Hoàn thành</th><th style="width:70px">%</th></tr>' + dotRows + "</table></div>" : "") +
+  (total === 0 ? '<div class="card"><h2>Bắt đầu</h2><p class="small">Chưa có hồ sơ nào. Vào mục <b>Danh sách hồ sơ</b> để nhập danh sách đảng viên (nhập tay hoặc dán từ Excel), hoặc mục <b>Bàn giao &amp; Sao lưu</b> để nạp gói dữ liệu đã xuất từ máy khác.</p></div>' : "");
+  function kpi(n, l){ return '<div class="kpi"><div class="n">' + n + '</div><div class="l">' + l + "</div></div>"; }
+}
+/* ================= DANH SÁCH HỒ SƠ ================= */
+let LF = {q:"", chibo:"", stage:"", dot:"", st:"", group:false};
+function viewList(v){
+  const dots = [...new Set(DB.members.map(m => m.dot).filter(Boolean))].sort();
+  const filtered = DB.members.filter(m => {
+    if(LF.q && !(stripVN(m.hoten).toLowerCase().includes(stripVN(LF.q).toLowerCase()) || (m.cccd || "").includes(LF.q))) return false;
+    if(LF.chibo && m.chiboId !== LF.chibo) return false;
+    if(LF.stage !== "" && m.stage !== +LF.stage) return false;
+    if(LF.dot && m.dot !== LF.dot) return false;
+    if(LF.st === "mine" && STAGES[m.stage].owner !== ME.role && ME.role !== "admin") return false;
+    if(LF.st === "missing"){ const c = completeness(m); if(!(m.stage > 0 && (c.missing.length || c.coreMissing.length))) return false; }
+    if(LF.st === "done" && !completeness(m).done) return false;
+    return true;
+  });
+  const list = LF.group ? [...filtered].sort((a, b) => (a.dot || "~").localeCompare(b.dot || "~", "vi", {numeric:true})) : filtered;
+  let lastDot = null;
+  let rows = list.map((m, i) => {
+    const c = completeness(m);
+    let comp = '<span class="small">Chưa rà soát</span>';
+    if(m.stage > 0 || c.paper){
+      comp = "Đã số hóa <b>" + c.scanned + "/" + c.paper + "</b> loại tài liệu" +
+        (c.missing.length ? '<br><span class="bad">Thiếu ' + c.missing.length + " loại</span>" : "") +
+        (c.coreMissing.length ? '<br><span class="bad">Thiếu tài liệu bắt buộc</span>' : "") +
+        (c.done ? '<br><span class="ok">Đủ thành phần</span>' : "");
+    }
+    let gh = "";
+    if(LF.group){ const dt = m.dot || "Chưa chia đợt"; if(dt !== lastDot){ lastDot = dt; const n = list.filter(x => (x.dot || "Chưa chia đợt") === dt).length; gh = '<tr><td colspan="8" style="background:#eef3fa;font-weight:700">Đợt: ' + esc(dt) + " — " + n + " hồ sơ</td></tr>"; } }
+    return gh + "<tr><td class='num'>" + (i + 1) + "</td><td><b>" + esc(m.hoten) + "</b></td><td>" + esc(m.cccd || "") +
+      "</td><td>" + esc((chiboById(m.chiboId) || {}).name || "") + "</td><td class='num'>" + esc(m.dot || "") +
+      "</td><td>" + stageTag(m.stage) + "</td><td>" + comp + '</td><td><a class="btn sm blue" href="#/hoso/' + m.id + '">Mở hồ sơ</a></td></tr>';
+  }).join("");
+  const shownCount = rows ? rows.split("<tr>").length - 1 : 0;
+  v.innerHTML =
+  '<div class="card"><h2>Danh sách hồ sơ đảng viên (' + shownCount + "/" + DB.members.length + ')</h2>' +
+  '<div class="filters">' +
+    '<input type="search" id="fQ" placeholder="Tìm theo họ tên hoặc số CCCD…" value="' + esc(LF.q) + '">' +
+    '<select id="fCb"><option value="">— Tất cả chi bộ —</option>' + DB.chibos.map(c => '<option value="' + c.id + '"' + (LF.chibo === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>").join("") + "</select>" +
+    '<select id="fStage"><option value="">— Tất cả giai đoạn —</option>' + STAGES.map((s, i) => '<option value="' + i + '"' + (LF.stage === String(i) ? " selected" : "") + ">" + s.n + "</option>").join("") + "</select>" +
+    '<select id="fDot"><option value="">— Tất cả đợt —</option>' + dots.map(d => '<option' + (LF.dot === d ? " selected" : "") + ">" + esc(d) + "</option>").join("") + "</select>" +
+    '<select id="fSt"><option value="">— Mọi trạng thái —</option><option value="mine"' + (LF.st === "mine" ? " selected" : "") + '>Chờ tôi xử lý</option><option value="missing"' + (LF.st === "missing" ? " selected" : "") + '>Còn thiếu thành phần</option><option value="done"' + (LF.st === "done" ? " selected" : "") + ">Đủ thành phần</option></select>" +
+    (canDo("manageMembers") ? '<button class="btn pri" id="btnAdd">+ Thêm đảng viên</button><button class="btn" id="btnImport">Nhập danh sách</button>' : "") +
+    '<button class="btn blue" id="btnPhieuAll">🖨 Xuất phiếu checklist</button>' +
+    '<button class="btn" id="btnGroup">' + (LF.group ? "✓ Đang chia theo đợt" : "Chia theo đợt") + "</button>" +
+  "</div>" +
+  '<div style="overflow:auto"><table><tr><th style="width:42px">TT</th><th>Họ và tên</th><th>Số CCCD</th><th>Chi bộ</th><th style="width:64px">Đợt</th><th>Giai đoạn</th><th>Thành phần hồ sơ</th><th style="width:96px"></th></tr>' +
+  (rows || '<tr><td colspan="8" class="small">Không có hồ sơ nào phù hợp. ' + (DB.members.length ? "" : "Hãy thêm đảng viên hoặc nhập danh sách.") + "</td></tr>") +
+  "</table></div></div>";
+  const upd = () => { LF = {q: $("#fQ").value, chibo: $("#fCb").value, stage: $("#fStage").value, dot: $("#fDot").value, st: $("#fSt").value, group: LF.group}; viewList(v); const q = $("#fQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); };
+  ["fQ","fCb","fStage","fDot","fSt"].forEach(id => { const el = document.getElementById(id); el.addEventListener(el.tagName === "INPUT" ? "input" : "change", upd); });
+  if(canDo("manageMembers")){
+    $("#btnAdd").onclick = () => memberModal(null);
+    $("#btnImport").onclick = importModal;
+  }
+  $("#btnPhieuAll").onclick = () => exportChecklists(filtered);
+  $("#btnGroup").onclick = () => { LF.group = !LF.group; viewList(v); };
+}
+function memberModal(m){
+  const isNew = !m;
+  m = m || {hoten:"", cccd:"", chiboId: DB.chibos[0] ? DB.chibos[0].id : "", doiTuong: 4, dot:"", note:""};
+  openModal("<h3>" + (isNew ? "Thêm đảng viên" : "Sửa thông tin đảng viên") + "</h3>" +
+    '<label>Họ và tên *</label><input id="mmTen" value="' + esc(m.hoten) + '">' +
+    '<label>Số căn cước công dân *</label><input id="mmCccd" value="' + esc(m.cccd || "") + '" placeholder="12 chữ số">' +
+    '<label>Chi bộ</label><select id="mmCb">' + DB.chibos.map(c => '<option value="' + c.id + '"' + (m.chiboId === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>").join("") + "</select>" +
+    '<label>Đối tượng số hóa (thứ tự ưu tiên theo Kế hoạch 21)</label><select id="mmDt">' + Object.entries(DOI_TUONG).map(([k, l]) => '<option value="' + k + '"' + (String(m.doiTuong) === k ? " selected" : "") + ">" + l + "</option>").join("") + "</select>" +
+    '<label>Đợt thực hiện</label><input id="mmDot" value="' + esc(m.dot || "") + '" placeholder="Ví dụ: Đợt 1">' +
+    '<label>Ghi chú</label><input id="mmNote" value="' + esc(m.note || "") + '">' +
+    '<div class="row"><button class="btn" onclick="closeModal()">Hủy</button><button class="btn pri" id="mmSave">Lưu</button></div>');
+  $("#mmSave").onclick = () => {
+    const ten = $("#mmTen").value.trim(), cccd = $("#mmCccd").value.trim();
+    if(!ten || !cccd){ toast("Cần nhập họ tên và số CCCD"); return; }
+    const dup = DB.members.find(x => x.cccd === cccd && x.id !== m.id);
+    if(dup){ toast("Số CCCD này đã có trong danh sách: " + dup.hoten); return; }
+    if(isNew){
+      const nm = {id: uid(), hoten: ten, cccd, chiboId: $("#mmCb").value, doiTuong: +$("#mmDt").value, dot: $("#mmDot").value.trim(), note: $("#mmNote").value.trim(), stage: 0, docs: {}, history: []};
+      DB.members.push(nm); addHist(nm, "Tạo hồ sơ", ""); saveDB(); closeModal(); toast("Đã thêm hồ sơ: " + ten); route();
+    } else {
+      Object.assign(m, {hoten: ten, cccd, chiboId: $("#mmCb").value, doiTuong: +$("#mmDt").value, dot: $("#mmDot").value.trim(), note: $("#mmNote").value.trim()});
+      addHist(m, "Sửa thông tin đảng viên", ""); saveDB(); closeModal(); toast("Đã lưu"); route();
+    }
+  };
+}
+async function parseXlsx(file){
+  const buf = await file.arrayBuffer();
+  const dv = new DataView(buf); const u8 = new Uint8Array(buf);
+  let eocd = -1;
+  for(let i = buf.byteLength - 22; i >= 0 && i >= buf.byteLength - 22 - 66000; i--){ if(dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; } }
+  if(eocd < 0) throw new Error("notzip");
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const entries = {};
+  for(let n = 0; n < count; n++){
+    if(dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true);
+    const nlen = dv.getUint16(off + 28, true), elen = dv.getUint16(off + 30, true), clen = dv.getUint16(off + 32, true);
+    const name = new TextDecoder().decode(u8.slice(off + 46, off + 46 + nlen));
+    entries[name] = {method, csize, lho: dv.getUint32(off + 42, true)};
+    off += 46 + nlen + elen + clen;
+  }
+  async function readEntry(name){
+    const e = entries[name]; if(!e) return null;
+    const lnlen = dv.getUint16(e.lho + 26, true), lelen = dv.getUint16(e.lho + 28, true);
+    const comp = u8.slice(e.lho + 30 + lnlen + lelen, e.lho + 30 + lnlen + lelen + e.csize);
+    if(e.method === 0) return new TextDecoder().decode(comp);
+    const stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new TextDecoder().decode(await new Response(stream).arrayBuffer());
+  }
+  const shared = [];
+  const ssXml = await readEntry("xl/sharedStrings.xml");
+  if(ssXml){ new DOMParser().parseFromString(ssXml, "text/xml").querySelectorAll("si").forEach(si => shared.push([...si.querySelectorAll("t")].map(t => t.textContent).join(""))); }
+  const sheetName = Object.keys(entries).find(k => /xl\/worksheets\/sheet1\.xml$/.test(k)) || Object.keys(entries).find(k => k.startsWith("xl/worksheets/") && k.endsWith(".xml"));
+  if(!sheetName) throw new Error("nosheet");
+  const doc = new DOMParser().parseFromString(await readEntry(sheetName), "text/xml");
+  const rows = [];
+  doc.querySelectorAll("row").forEach(r => {
+    const cells = [];
+    r.querySelectorAll("c").forEach(c => {
+      const t = c.getAttribute("t"), vEl = c.querySelector("v"), isEl = c.querySelector("is");
+      let val = "";
+      if(t === "s" && vEl) val = shared[+vEl.textContent] ?? "";
+      else if(t === "inlineStr" && isEl) val = [...isEl.querySelectorAll("t")].map(x => x.textContent).join("");
+      else if(vEl) val = vEl.textContent;
+      const letters = (c.getAttribute("r") || "").replace(/[0-9]/g, "");
+      let col = 0; for(const ch of letters) col = col * 26 + (ch.charCodeAt(0) - 64);
+      if(col > 0) cells[col - 1] = val;
+    });
+    rows.push(cells.map(x => x ?? ""));
+  });
+  return rows;
+}
+function parseMemberRow(cells){
+  const cs = cells.map(x => String(x ?? "").trim());
+  if(!cs.some(x => x)) return null;
+  const di = cs.findIndex(x => /^\d{9,12}$/.test(x.replace(/[\s.]/g, "")));
+  if(di < 0) return null;
+  const cccd = cs[di].replace(/[\s.]/g, "");
+  let hoten = "";
+  if(di > 0 && cs[di - 1] && !/^\d+$/.test(cs[di - 1])) hoten = cs[di - 1];
+  if(!hoten) hoten = cs.filter(x => x && !/^\d+$/.test(x) && !/chi bộ/i.test(x)).sort((a, b) => b.length - a.length)[0] || "";
+  if(!hoten) return null;
+  let chibo = cs.find(x => /chi bộ/i.test(x)) || "";
+  if(!chibo && cs[di + 1] && !/^\d$/.test(cs[di + 1]) && !/^đợt/i.test(cs[di + 1])) chibo = cs[di + 1];
+  let doiTuong = 4, dot = "";
+  cs.forEach(x => { if(/^[1-4]$/.test(x)) doiTuong = +x; if(/^đợt\s*\d/i.test(x)) dot = x; });
+  return {hoten, cccd, chibo, doiTuong, dot};
+}
+function importModal(){
+  openModal("<h3>Nhập danh sách đảng viên</h3>" +
+    '<p class="small">Chọn file <b>Excel (.xlsx)</b>, file .csv/.txt, hoặc dán dữ liệu từ Excel vào ô dưới (mỗi đảng viên một dòng). Ứng dụng tự nhận diện cột theo số CCCD — danh sách có thêm cột STT vẫn nhập đúng. Các cột nên có: <b>Họ tên | Số CCCD | Chi bộ | Đối tượng (1–4) | Đợt</b> (có thể thiếu Đối tượng và Đợt). Chi bộ chưa có sẽ được tạo mới; dòng trùng số CCCD bị bỏ qua.</p>' +
+    '<label>Dữ liệu</label><textarea id="imText" rows="9" placeholder="Nguyễn Văn A\t046082001234\tChi bộ Khoa Quản trị Kinh doanh\t2\tĐợt 1"></textarea>' +
+    '<label>hoặc chọn file Excel / CSV</label><input type="file" id="imFile" accept=".xlsx,.csv,.txt">' +
+    '<div class="row"><button class="btn" onclick="closeModal()">Hủy</button><button class="btn pri" id="imGo">Nhập danh sách</button></div>');
+  $("#imFile").onchange = async e => {
+    const f = e.target.files[0]; if(!f) return;
+    if(/\.xlsx$/i.test(f.name)){
+      try {
+        const rows = await parseXlsx(f);
+        $("#imText").value = rows.map(r => r.join("\t")).join("\n");
+        toast("Đã đọc file Excel (" + rows.length + " dòng) — kiểm tra rồi bấm Nhập danh sách");
+      } catch(err){ toast("Không đọc được file Excel này — hãy thử copy dữ liệu trong Excel rồi dán vào ô dữ liệu"); }
+    } else if(/\.xls$/i.test(f.name)){
+      toast("File .xls (Excel cũ) chưa đọc trực tiếp được — hãy mở bằng Excel, lưu lại dạng .xlsx, hoặc copy rồi dán vào ô dữ liệu");
+    } else {
+      const r = new FileReader(); r.onload = () => $("#imText").value = r.result; r.readAsText(f);
+    }
+  };
+  $("#imGo").onclick = () => {
+    const lines = $("#imText").value.split(/\r?\n/).filter(l => l.trim());
+    let added = 0, skipped = 0;
+    lines.forEach(l => {
+      const parsed = parseMemberRow(l.split(/\t|;/));
+      if(!parsed){ skipped++; return; }
+      if(DB.members.some(x => x.cccd === parsed.cccd)){ skipped++; return; }
+      let cb = DB.chibos.find(c => stripVN(c.name).toLowerCase() === stripVN(parsed.chibo).toLowerCase()) ||
+               DB.chibos.find(c => parsed.chibo && stripVN(c.name).toLowerCase().includes(stripVN(parsed.chibo).toLowerCase()));
+      if(!cb && parsed.chibo){ cb = {id: uid(), name: parsed.chibo, code: ""}; DB.chibos.push(cb); }
+      const nm = {id: uid(), hoten: parsed.hoten, cccd: parsed.cccd, chiboId: cb ? cb.id : "", doiTuong: parsed.doiTuong, dot: parsed.dot, note: "", stage: 0, docs: {}, history: []};
+      DB.members.push(nm); addHist(nm, "Tạo hồ sơ (nhập danh sách)", ""); added++;
+    });
+    saveDB(); closeModal(); toast("Đã nhập " + added + " hồ sơ" + (skipped ? ", bỏ qua " + skipped + " dòng" : "")); route();
+  };
+}
+/* ================= CHI TIẾT HỒ SƠ ================= */
+function renumber(m, stt){
+  const d = docState(m, stt); if(!d.files) return;
+  d.files = d.files.map((_, i) => docFileName(stt, i + 1, d.files.length));
+}
+function normalizeAllFileNames(){
+  let changed = false;
+  (DB.members || []).forEach(m => {
+    if(!m.docs) return;
+    Object.keys(m.docs).forEach(stt => {
+      const d = m.docs[stt];
+      if(d && d.files && d.files.length){
+        const before = d.files.join("|");
+        renumber(m, +stt);
+        if(d.files.join("|") !== before) changed = true;
+      }
+    });
+  });
+  return changed;
+}
+function viewDetail(v, id){
+  const m = DB.members.find(x => x.id === id);
+  if(!m){ v.innerHTML = '<div class="card">Không tìm thấy hồ sơ. <a href="#/hoso">Quay lại danh sách</a></div>'; return; }
+  const cb = chiboById(m.chiboId) || {name:"—", code:""};
+  const c = completeness(m);
+  const dauMoi = DB.users.filter(u => u.chibo === m.chiboId).map(u => u.name).join(", ") || "—";
+  const pipe = STAGES.map((s, i) => '<div class="st' + (i < m.stage ? " done" : i === m.stage ? " cur" : "") + '">' + (i + 1) + ". " + s.n.split("—")[0].split("(")[0] + "</div>").join("");
+  /* --- Nút hành động theo giai đoạn & vai trò --- */
+  let acts = "";
+  const btn = (label, cls, fn, dis) => '<button class="btn ' + cls + '" data-act="' + fn + '"' + (dis ? " disabled" : "") + ">" + label + "</button> ";
+  if(m.stage === 0 && canDo("review")) acts += btn("✔ Xác nhận đã rà soát → Chờ số hóa", "pri", "to1");
+  if(m.stage === 1 && canDo("digitize")) acts += btn("▶ Bắt đầu số hóa", "blue", "to2");
+  if(m.stage === 2 && canDo("digitize")) acts += btn("📤 Gửi kiểm tra chất lượng", "orange", "to3");
+  if(m.stage === 3 && canDo("quality")){ acts += btn("✔ KTCL đạt → Chờ ký số", "green", "to5"); acts += btn("↩ KTCL không đạt — trả lại", "danger", "to4"); }
+  if(m.stage === 4 && canDo("digitize")) acts += btn("📤 Đã sửa — gửi lại KTCL", "orange", "to3");
+  if(m.stage === 5 && canDo("sign")) acts += btn("✒ Đã ký số xác nhận", "purple", "to6");
+  if(m.stage === 6 && canDo("sign")) acts += btn("🗄 Đã cập nhật lên CSDL đảng viên", "purple", "to7");
+  if(m.stage === 7 && canDo("returnDossier")) acts += btn("✔ Đã hoàn trả hồ sơ giấy — Hoàn thành", "green", "to8");
+  if(ME.role === "admin" && m.stage > 0 && m.stage < 8) acts += btn("⏮ Lùi 1 giai đoạn", "", "back");
+  if(ME.role === "admin") acts += btn("🗑 Xóa hồ sơ", "danger", "del");
+  if(canDo("manageMembers")) acts += btn("✏ Sửa thông tin", "", "edit");
+  acts += '<button class="btn blue" id="btnPhieu">🖨 Xuất phiếu checklist</button>';
+  const waitMsg = m.stage < 8 && !acts ? '<span class="small">Đang chờ <b>' + ROLES[STAGES[m.stage].owner] + "</b> xử lý.</span>" : "";
+  /* --- Checklist thành phần --- */
+  const grpColor = {1:"#c0392b", 2:"#d97c06", 3:"#5b7a99"};
+  const grpName = {1:"Độ ưu tiên 1 — Thông tin, dữ liệu cần thiết, dùng ngay sau số hóa", 2:"Độ ưu tiên 2 — Dùng khi đối chiếu, kiểm tra, rà soát", 3:"Độ ưu tiên 3 — Cần lưu trữ"};
+  let checklist = [1, 2, 3].map(pri => {
+    const rowsHtml = DOC_TYPES.filter(d => d[2] === pri).map(([stt, name]) => {
+      const d = docState(m, stt);
+      const isCore = CORE_DOCS.includes(stt);
+      const files = (d.files || []).map((f, i) => '<div>📄 ' + esc(f) + (canDo("digitize") ? ' <a href="#" data-delfile="' + stt + ":" + i + '" style="color:#b00020;text-decoration:none" title="Xóa khỏi danh sách">✕</a>' : "") + "</div>").join("");
+      return '<div class="docrow"><div class="stt">' + stt + '</div><div class="nm">' + esc(name) +
+        (isCore ? ' <span class="tag" style="background:#b00020">Bắt buộc</span>' : "") +
+        (files ? '<div class="files">' + files + "</div>" : "") + "</div>" +
+        '<label><input type="checkbox" data-paper="' + stt + '"' + (d.paper ? " checked" : "") + (canDo("review") ? "" : " disabled") + "> Có bản giấy</label>" +
+        (canDo("digitize") ? '<button class="btn sm" data-addfile="' + stt + '">+ File</button>' : "") +
+        "</div>";
+    }).join("");
+    return '<div class="docgrp"><h4 style="background:' + grpColor[pri] + '">' + grpName[pri] + "</h4>" + rowsHtml + "</div>";
+  }).join("");
+  const compBox =
+    "<b>Tổng hợp thành phần:</b> Có bản giấy <b>" + c.paper + "</b> loại tài liệu · Đã số hóa <b>" + c.scanned + "</b> loại" +
+    (c.missing.length ? '<br><span class="bad">Chưa số hóa (' + c.missing.length + ' loại): STT ' + c.missing.join(", ") + "</span>" : "") +
+    (c.coreMissing.length ? '<br><span class="bad">Thiếu tài liệu bắt buộc: STT ' + c.coreMissing.join(", ") + " (" + c.coreMissing.map(s => DOCMAP[s].name).join("; ") + ")</span>" : "") +
+    (c.done ? '<br><span class="ok">✔ Hồ sơ đủ thành phần theo danh mục đã rà soát</span>' : "");
+  const hist = (m.history || []).map(h => '<div>• <b>' + esc(h.ts) + "</b> — " + esc(h.user) + ": " + esc(h.action) + (h.note ? ' <i>(' + esc(h.note) + ")</i>" : "") + "</div>").join("") || '<div>Chưa có lịch sử.</div>';
+  v.innerHTML =
+  '<div class="card"><a href="#/hoso" class="small">← Danh sách hồ sơ</a>' +
+    "<h2 style='margin-top:6px'>" + esc(m.hoten) + " " + stageTag(m.stage) + "</h2>" +
+    '<dl class="kv">' +
+    "<dt>Số CCCD</dt><dd>" + esc(m.cccd || "") + "</dd>" +
+    "<dt>Chi bộ</dt><dd>" + esc(cb.name) + "</dd>" +
+    "<dt>Thư mục chi bộ</dt><dd>" + esc(chiboFolder(cb)) + "</dd>" +
+    "<dt>Thư mục đảng viên</dt><dd>" + esc(personFolder(m)) + "</dd>" +
+    "<dt>Đối tượng ưu tiên</dt><dd>" + esc(DOI_TUONG[m.doiTuong] || "") + "</dd>" +
+    "<dt>Đợt thực hiện</dt><dd>" + esc(m.dot || "—") + "</dd>" +
+    "<dt>Đầu mối chi bộ</dt><dd>" + esc(dauMoi) + "</dd>" +
+    (m.note ? "<dt>Ghi chú</dt><dd>" + esc(m.note) + "</dd>" : "") +
+    "</dl>" +
+    '<div class="pipe">' + pipe + "</div>" +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">' + acts + waitMsg + "</div>" +
+    '<div class="small" style="background:#f6f8fb;border:1px solid var(--line);border-radius:8px;padding:10px 13px">' + compBox + "</div>" +
+  "</div>" +
+  '<div class="card"><h2>Thành phần hồ sơ (Phụ lục 1 — 104 loại tài liệu)</h2>' +
+    '<p class="small" style="margin-bottom:10px">Nhóm A tích “Có bản giấy” theo kết quả rà soát hồ sơ gốc. Nhóm B bấm “+ File” để ghi nhận tệp đã quét (tên tệp tự sinh theo Phụ lục 2) hoặc dùng mục <a href="#/doiten">Đổi tên file</a> để đổi tên tệp thật rồi ghi nhận. Tài liệu đánh dấu <span class="tag" style="background:#b00020">Bắt buộc</span> là thành phần cốt lõi của hồ sơ đảng viên.</p>' +
+    checklist + "</div>" +
+  '<div class="card"><h2>Lịch sử luân chuyển (lưu vết)</h2><div class="hist">' + hist + "</div></div>";
+  /* --- Gắn sự kiện --- */
+  const bp = v.querySelector("#btnPhieu"); if(bp) bp.onclick = () => exportChecklists([m]);
+  v.querySelectorAll("[data-paper]").forEach(ch => ch.onchange = () => {
+    setDoc(m, +ch.dataset.paper, {paper: ch.checked}); addHist(m, (ch.checked ? "Rà soát: đánh dấu có bản giấy STT " : "Rà soát: bỏ đánh dấu bản giấy STT ") + ch.dataset.paper, ""); saveDB(); viewDetail(v, id);
+  });
+  v.querySelectorAll("[data-addfile]").forEach(b => b.onclick = () => {
+    const stt = +b.dataset.addfile; const d = docState(m, stt);
+    const files = (d.files || []).slice(); files.push("tmp");
+    setDoc(m, stt, {files, paper: true}); renumber(m, stt);
+    addHist(m, "Số hóa: ghi nhận tệp STT " + stt + " — " + docState(m, stt).files[docState(m, stt).files.length - 1], "");
+    saveDB(); viewDetail(v, id); toast("Đã ghi nhận tệp cho STT " + stt);
+  });
+  v.querySelectorAll("[data-delfile]").forEach(a => a.onclick = e => {
+    e.preventDefault(); const [stt, idx] = a.dataset.delfile.split(":").map(Number);
+    const d = docState(m, stt); const nm = d.files[idx];
+    d.files.splice(idx, 1); renumber(m, stt); addHist(m, "Số hóa: xóa ghi nhận tệp " + nm, ""); saveDB(); viewDetail(v, id);
+  });
+  const doMove = (to, needNote) => {
+    const exec = note => { moveStage(m, to, note); toast("Đã chuyển: " + STAGES[to].n); viewDetail(v, id); renderTabs(); };
+    if(needNote){
+      openModal("<h3>Ghi chú chuyển giai đoạn</h3><label>Nội dung (bắt buộc khi trả lại)</label><textarea id='mvNote' rows='3'></textarea>" +
+        '<div class="row"><button class="btn" onclick="closeModal()">Hủy</button><button class="btn pri" id="mvGo">Xác nhận</button></div>');
+      $("#mvGo").onclick = () => { const n = $("#mvNote").value.trim(); if(!n){ toast("Cần ghi rõ lý do/nội dung lỗi"); return; } closeModal(); exec(n); };
+    } else {
+      openModal("<h3>Xác nhận chuyển giai đoạn</h3><p>Hồ sơ <b>" + esc(m.hoten) + "</b> → <b>" + STAGES[to].n + "</b></p><label>Ghi chú (không bắt buộc)</label><textarea id='mvNote' rows='2'></textarea>" +
+        '<div class="row"><button class="btn" onclick="closeModal()">Hủy</button><button class="btn pri" id="mvGo">Xác nhận</button></div>');
+      $("#mvGo").onclick = () => { const n = $("#mvNote").value.trim(); closeModal(); exec(n); };
+    }
+  };
+  v.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+    const a = b.dataset.act;
+    if(a === "to1"){
+      const cc = completeness(m);
+      if(!cc.paper){ toast("Chưa đánh dấu tài liệu nào có bản giấy — hãy rà soát ở checklist bên dưới trước"); return; }
+      if(cc.coreMissing.length && !confirm("Hồ sơ chưa có đủ tài liệu bắt buộc (STT " + cc.coreMissing.join(", ") + "). Vẫn xác nhận đã rà soát?")) return;
+      doMove(1);
+    }
+    else if(a === "to2") doMove(2);
+    else if(a === "to3"){
+      const cc = completeness(m);
+      if(cc.missing.length && !confirm("Còn " + cc.missing.length + " loại tài liệu có bản giấy chưa số hóa (STT " + cc.missing.join(", ") + "). Vẫn gửi kiểm tra chất lượng?")) return;
+      doMove(3);
+    }
+    else if(a === "to5") doMove(5);
+    else if(a === "to4") doMove(4, true);
+    else if(a === "to6") doMove(6);
+    else if(a === "to7") doMove(7);
+    else if(a === "to8") doMove(8);
+    else if(a === "back"){ moveStage(m, m.stage - 1, "Tổ trưởng lùi giai đoạn"); viewDetail(v, id); renderTabs(); }
+    else if(a === "del"){ if(confirm("Xóa hẳn hồ sơ của " + m.hoten + "? Thao tác này không khôi phục được.")){ DB.members = DB.members.filter(x => x.id !== id); saveDB(); location.hash = "#/hoso"; toast("Đã xóa hồ sơ"); } }
+    else if(a === "edit") memberModal(m);
+  });
+}
+/* ================= PHIẾU CHECKLIST HỒ SƠ TỪNG ĐẢNG VIÊN ================= */
+function phieuChecklistHTML(m){
+  const cb = chiboById(m.chiboId) || {};
+  const soPhieu = DB.members.indexOf(m) + 1;
+  const sttSet = new Set(CORE_DOCS);
+  DOC_TYPES.forEach(d => { if(docState(m, d[0]).paper) sttSet.add(d[0]); });
+  const stts = [...sttSet].sort((a, b) => a - b);
+  const rows = stts.map((stt, i) => {
+    const d = docState(m, stt);
+    const isCore = CORE_DOCS.includes(stt);
+    const files = (d.files && d.files.length) ? d.files : [docFileName(stt, 1, 1)];
+    const fnHtml = files.map(f => "<span class='fname'>" + esc(f) + "</span>").join("");
+    return "<tr><td class='c'>" + (i + 1) + "</td><td class='c'>" + String(stt).padStart(2, "0") + "</td><td>" +
+      esc(DOCMAP[stt].name) + fnHtml +
+      (isCore && !d.paper ? '<br><i class="warn">Chưa thấy bản giấy khi rà soát — kiểm tra lại hồ sơ gốc</i>' : "") +
+      "</td><td class='c'><span class='bx'>☑</span></td><td class='c'><span class='bx'>☐</span></td><td class='c'><span class='bx'>☐</span></td></tr>";
+  }).join("");
+  return '<div class="phieu">' +
+    '<div class="phead">PHIẾU KIỂM TRA THÀNH PHẦN HỒ SƠ ĐẢNG VIÊN</div>' +
+    '<div class="pso">Số phiếu: ' + String(soPhieu).padStart(2, "0") + '</div>' +
+    '<table class="info">' +
+    "<tr><td class='k'>Họ và tên đảng viên</td><td><b>" + esc(m.hoten) + "</b></td><td class='k'>Số CCCD</td><td>" + esc(m.cccd || "") + "</td></tr>" +
+    "<tr><td class='k'>Thư mục đảng viên</td><td colspan='3'>" + esc(personFolder(m)) + "</td></tr>" +
+    "<tr><td class='k'>Thư mục chi bộ</td><td colspan='3'>" + esc(chiboFolder(cb)) + "</td></tr>" +
+    "</table>" +
+    '<table class="docs"><tr><th style="width:34px">TT</th><th style="width:44px">STT</th><th>Tên giấy tờ</th><th style="width:76px">Có giấy tờ</th><th style="width:60px">Số hóa</th><th style="width:60px">Dò soát</th></tr>' +
+    rows + "</table>" +
+    '<p class="sum">Tổng số loại giấy tờ trong phiếu: <b>' + stts.length + "</b> (trong đó bắt buộc: <b>" + CORE_DOCS.length + "</b>).</p>" +
+    '<table class="sign"><tr>' +
+    "<td>Người rà soát<br><i>(Ký, ghi rõ họ tên)</i></td>" +
+    "<td>Người số hóa<br><i>(Ký, ghi rõ họ tên)</i></td>" +
+    "<td>Người dò soát<br><i>(Ký, ghi rõ họ tên)</i></td>" +
+    "</tr></table></div>";
+}
+function exportChecklists(members){
+  if(!members || !members.length){ toast("Không có hồ sơ nào để xuất phiếu checklist"); return; }
+  const css = "@page{size:A4 portrait;margin:12mm}" +
+    "body{font-family:'Times New Roman',Times,serif;font-size:12pt;color:#000;margin:0}" +
+    ".phieu{page-break-after:always}.phieu:last-child{page-break-after:auto}" +
+    ".phead{text-align:center;font-weight:bold;font-size:14.5pt;text-transform:uppercase}" +
+    ".pso{text-align:center;font-size:11.5pt;margin:1px 0 8px}" +
+    "table{width:100%;border-collapse:collapse}" +
+    "table.info{margin-bottom:8px}table.info td{border:1px solid #000;padding:4px 7px;vertical-align:top}" +
+    "table.info td.k{width:23%;background:#f2f2f2;font-weight:bold;white-space:nowrap}" +
+    "table.docs th,table.docs td{border:1px solid #000;padding:4px 6px;vertical-align:top}" +
+    "table.docs th{background:#e8e8e8;text-align:center;font-size:11.5pt;white-space:nowrap}" +
+    ".fname{display:block;font-size:9.5pt;font-style:italic;color:#444;margin-top:1px;white-space:nowrap}" +
+    ".sum{font-size:11.5pt;margin:8px 0 0}" +
+    "td.c{text-align:center}.bx{font-size:13pt;line-height:1}" +
+    ".warn{color:#b00020;font-size:11pt}" +
+    "table.sign{margin-top:10px}table.sign td{width:33.33%;text-align:center;vertical-align:top;padding:0 8px;height:95px;font-size:11.5pt}";
+  const html = "<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><title>Phiếu checklist hồ sơ đảng viên</title><style>" + css + "</style></head><body>" +
+    members.map(m => phieuChecklistHTML(m)).join("") +
+    "<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>";
+  const w = window.open("", "_blank");
+  if(w){ w.document.write(html); w.document.close(); toast("Đã mở " + members.length + " phiếu checklist — chọn In hoặc Lưu PDF"); }
+  else { download("phieu-checklist-ho-so-dang-vien.html", html, "text/html;charset=utf-8"); toast("Trình duyệt chặn cửa sổ in — đã tải file phiếu, mở file đó để in"); }
+}
+/* ================= CÔNG CỤ ĐỔI TÊN FILE ================= */
+let RN = {memberId: "", items: []};
+function viewRename(v){
+  const m = DB.members.find(x => x.id === RN.memberId);
+  const cb = m ? (chiboById(m.chiboId) || {}) : {};
+  const docOpts = sel => [1, 2, 3].map(pri => '<optgroup label="Độ ưu tiên ' + pri + '">' +
+    DOC_TYPES.filter(d => d[2] === pri).map(d => '<option value="' + d[0] + '"' + (String(sel) === String(d[0]) ? " selected" : "") + ">" + String(d[0]).padStart(2, "0") + ". " + esc(d[1]) + "</option>").join("") + "</optgroup>").join("");
+  const counts = {};
+  RN.items.forEach(it => { if(it.stt) counts[it.stt] = (counts[it.stt] || 0) + 1; });
+  const seen = {};
+  const rows = RN.items.map((it, i) => {
+    let newName = "—", warn = "";
+    if(it.stt && m){
+      const base = (docState(m, +it.stt).files || []).length;
+      seen[it.stt] = (seen[it.stt] || 0) + 1;
+      const total = base + counts[it.stt];
+      newName = docFileName(+it.stt, base + seen[it.stt], total);
+      if(!/\.pdf$/i.test(it.file.name)) warn = ' <span class="warn">⚠ Chưa phải PDF</span>';
+    }
+    return "<tr><td>" + esc(it.file.name) + warn + '</td><td><select data-rn="' + i + '" style="width:100%">' +
+      '<option value="">— Chọn loại tài liệu —</option>' + docOpts(it.stt) + "</select></td>" +
+      "<td><b>" + esc(newName) + '</b></td><td><button class="btn sm danger" data-rndel="' + i + '">Bỏ</button></td></tr>';
+  }).join("");
+  v.innerHTML =
+  '<div class="card"><h2>Đổi tên file theo quy định (Phụ lục 2)</h2>' +
+  '<p class="small">Chọn đảng viên, chọn các tệp đã quét, gán loại tài liệu cho từng tệp — ứng dụng tự sinh tên tệp đúng cấu trúc <b>[STT].[Tên tài liệu].[Số thứ tự].pdf</b> và thư mục <b>[Số CCCD]_[HoTenDangVien]</b>. Số thứ tự được nối tiếp với các tệp đã ghi nhận trong hồ sơ.</p>' +
+  '<div class="filters" style="margin-top:10px"><select id="rnMember" style="min-width:340px"><option value="">— Chọn đảng viên —</option>' +
+    DB.members.map(x => '<option value="' + x.id + '"' + (RN.memberId === x.id ? " selected" : "") + ">" + esc(x.hoten) + " — " + esc(x.cccd || "") + " — " + esc((chiboById(x.chiboId) || {}).name || "") + "</option>").join("") + "</select>" +
+    '<input type="file" id="rnFiles" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff"></div>' +
+  (m ? '<dl class="kv"><dt>Thư mục chi bộ</dt><dd>' + esc(chiboFolder(cb)) + "</dd><dt>Thư mục đảng viên</dt><dd>" + esc(personFolder(m)) + "</dd><dt>Đường dẫn đầy đủ</dt><dd>" + esc(chiboFolder(cb)) + "\\" + esc(personFolder(m)) + "</dd></dl>" : "") +
+  (RN.items.length ? '<div style="overflow:auto;margin-top:10px"><table><tr><th>Tệp gốc</th><th style="width:38%">Loại tài liệu</th><th>Tên tệp mới</th><th style="width:60px"></th></tr>' + rows + "</table></div>" +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
+    '<button class="btn blue" id="rnDl">⬇ Tải các file đã đổi tên</button>' +
+    '<button class="btn" id="rnPs">⬇ Script đổi tên tại chỗ (.ps1)</button>' +
+    '<button class="btn" id="rnBat">⬇ Script đổi tên (.bat)</button>' +
+    (canDo("digitize") ? '<button class="btn green" id="rnReg">✔ Ghi nhận các file này vào hồ sơ</button>' : "") +
+    "</div>" +
+    '<p class="small" style="margin-top:8px">Script đổi tên tại chỗ: tải về, đặt script vào cùng thư mục chứa các tệp gốc rồi chạy — script sẽ đổi tên các tệp ngay tại chỗ theo đúng quy định. Cách này nhanh nhất khi số hóa hàng loạt trên máy quét.</p>' : "") +
+  "</div>";
+  $("#rnMember").onchange = e => { RN.memberId = e.target.value; viewRename(v); };
+  $("#rnFiles").onchange = e => { [...e.target.files].forEach(f => RN.items.push({file: f, stt: ""})); viewRename(v); };
+  v.querySelectorAll("[data-rn]").forEach(s => s.onchange = () => { RN.items[+s.dataset.rn].stt = s.value; viewRename(v); });
+  v.querySelectorAll("[data-rndel]").forEach(b => b.onclick = () => { RN.items.splice(+b.dataset.rndel, 1); viewRename(v); });
+  const ready = () => { if(!m){ toast("Hãy chọn đảng viên trước"); return false; } if(RN.items.some(it => !it.stt)){ toast("Còn tệp chưa gán loại tài liệu"); return false; } return true; };
+  const newNames = () => { const cnt = {}, sn = {}; return RN.items.map(it => { const base = (docState(m, +it.stt).files || []).length; cnt[it.stt] = (cnt[it.stt] || 0) + 1; sn[it.stt] = (sn[it.stt] || 0) + 1; return docFileName(+it.stt, base + sn[it.stt], base + RN.items.filter(x => x.stt === it.stt).length); }); };
+  const dlBtn = $("#rnDl"); if(dlBtn) dlBtn.onclick = () => { if(!ready()) return; const names = newNames();
+    RN.items.forEach((it, i) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(it.file); a.download = names[i]; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 450));
+    toast("Đang tải " + RN.items.length + " file đã đổi tên"); };
+  const mkScript = (kind) => { if(!ready()) return; const names = newNames();
+    let txt;
+    if(kind === "ps1"){ txt = "﻿# Script doi ten file theo Phu luc 2 — dat script cung thu muc voi cac file goc roi chay bang PowerShell\n" +
+      RN.items.map((it, i) => 'Rename-Item -LiteralPath "' + it.file.name.replace(/"/g, "'") + '" -NewName "' + names[i] + '"').join("\n"); }
+    else { txt = "@echo off\r\nchcp 65001 >nul\r\n" + RN.items.map((it, i) => 'ren "' + it.file.name + '" "' + names[i] + '"').join("\r\n") + "\r\npause"; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], {type: "text/plain;charset=utf-8"})); a.download = "doi-ten-file." + kind; a.click(); };
+  const psBtn = $("#rnPs"); if(psBtn) psBtn.onclick = () => mkScript("ps1");
+  const batBtn = $("#rnBat"); if(batBtn) batBtn.onclick = () => mkScript("bat");
+  const regBtn = $("#rnReg"); if(regBtn) regBtn.onclick = () => { if(!ready()) return;
+    const names = newNames();
+    RN.items.forEach((it, i) => { const d = docState(m, +it.stt); const files = (d.files || []).slice(); files.push(names[i]); setDoc(m, +it.stt, {files, paper: true}); });
+    [...new Set(RN.items.map(it => +it.stt))].forEach(stt => renumber(m, stt));
+    addHist(m, "Số hóa: ghi nhận " + RN.items.length + " tệp qua công cụ đổi tên", names.join("; "));
+    saveDB(); RN.items = []; toast("Đã ghi nhận vào hồ sơ của " + m.hoten); viewRename(v); };
+}
+
+/* ================= BÀN GIAO & SAO LƯU ================= */
+function download(name, text, type){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + text], {type: type || "application/json;charset=utf-8"}));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function viewTransfer(v){
+  const dots = [...new Set(DB.members.map(m => m.dot).filter(Boolean))].sort();
+  v.innerHTML =
+  '<div class="card"><h2>Đồng bộ liên tục qua file dùng chung (mạng nội bộ)</h2>' +
+    '<p class="small">Cách dùng: đặt <b>một file dữ liệu dùng chung</b> trong thư mục được chia sẻ trên mạng nội bộ của phòng làm việc (thư mục share của một máy chủ trì, hoặc ổ đĩa mạng). Mỗi máy mở ứng dụng rồi bấm <b>“Liên kết tới file dùng chung”</b> một lần duy nhất. Từ đó, mọi thao tác trên bất kỳ máy nào đều tự động lưu vào file chung; các máy còn lại tự gộp dữ liệu mới sau vài giây — không cần xuất/nạp thủ công nữa. Chỉ dùng được trên trình duyệt Chrome hoặc Edge.</p>' +
+    '<p class="small" id="syncStatus" style="margin-top:6px"></p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+    '<button class="btn pri" id="syncLink">🔗 Liên kết tới file dùng chung…</button>' +
+    '<button class="btn" id="syncCreate">➕ Tạo file dùng chung mới…</button>' +
+    '<button class="btn danger" id="syncUnlink">⏸ Ngắt liên kết</button></div>' +
+    '<p class="small" style="margin-top:8px">Lưu ý: nếu hai người sửa <b>cùng một hồ sơ</b> đúng cùng thời điểm, bản lưu sau sẽ thắng đối với hồ sơ đó (lịch sử luân chuyển vẫn được gộp đủ). Mỗi sáng mở máy, nếu ứng dụng hỏi quyền truy cập file, hãy bấm Cho phép.</p></div>' +
+  '<div class="card"><h2>Xuất dữ liệu (sao lưu / bàn giao)</h2>' +
+    '<p class="small">Dữ liệu của ứng dụng được lưu ngay trên máy đang dùng. Để sao lưu hoặc chuyển việc giữa các nhóm/máy khác nhau, hãy xuất gói dữ liệu JSON rồi nạp vào ở máy đích. Nên sao lưu sau mỗi buổi làm việc.</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+    ((canDo("backup") || ME.role === "admin") ? '<button class="btn pri" id="exAll">⬇ Xuất toàn bộ dữ liệu (JSON)</button>' : "") +
+    '<select id="exScope"><option value="">— Xuất theo đợt/chi bộ —</option>' + dots.map(d => '<option value="dot:' + esc(d) + '">Đợt: ' + esc(d) + "</option>").join("") +
+      DB.chibos.map(c => '<option value="cb:' + c.id + '">Chi bộ: ' + esc(c.name) + "</option>").join("") + "</select>" +
+    '<button class="btn" id="exPart">⬇ Xuất gói đã chọn</button>' +
+    '<button class="btn blue" id="exCsv">⬇ Xuất CSV tiến độ (cho bảng Excel)</button></div></div>' +
+  '<div class="card"><h2>Nạp dữ liệu (nhận bàn giao)</h2>' +
+    '<p class="small">Nạp gói JSON đã xuất từ máy khác. Hồ sơ trùng số CCCD sẽ được cập nhật theo gói mới (gộp cả lịch sử luân chuyển); hồ sơ chưa có sẽ được thêm mới. Danh sách tài khoản và chi bộ của máy hiện tại được giữ nguyên.</p>' +
+    '<input type="file" id="imJson" accept=".json" style="margin-top:8px"></div>' +
+  (ME.role === "admin" ? '<div class="card"><h2 style="color:#b00020">Vùng nguy hiểm</h2><p class="small">Xóa toàn bộ dữ liệu trên máy này và khởi tạo lại từ đầu (chỉ dùng khi bắt đầu đợt triển khai mới, sau khi đã sao lưu).</p><button class="btn danger" id="btnReset" style="margin-top:8px">Khởi tạo lại dữ liệu</button></div>' : "");
+  const exAll = $("#exAll"); if(exAll) exAll.onclick = () => { download("sohoa-toanbo-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify({kind: "sohoa-full", at: new Date().toISOString(), chibos: DB.chibos, members: DB.members}, null, 1)); toast("Đã xuất toàn bộ dữ liệu"); };
+  $("#exPart").onclick = () => {
+    const sc = $("#exScope").value; if(!sc){ toast("Hãy chọn đợt hoặc chi bộ cần xuất"); return; }
+    let ms, label;
+    if(sc.startsWith("dot:")){ label = sc.slice(4); ms = DB.members.filter(m => m.dot === label); }
+    else { const cb = chiboById(sc.slice(3)); label = cb ? cb.name : ""; ms = DB.members.filter(m => m.chiboId === sc.slice(3)); }
+    if(!ms.length){ toast("Không có hồ sơ nào trong phạm vi đã chọn"); return; }
+    download("sohoa-goi-" + stripVN(label).replace(/\s+/g, "-") + ".json", JSON.stringify({kind: "sohoa-pack", at: new Date().toISOString(), scope: label, chibos: DB.chibos, members: ms}, null, 1));
+    toast("Đã xuất gói: " + label + " (" + ms.length + " hồ sơ)");
+  };
+  $("#exCsv").onclick = () => {
+    const head = ["STT", "Chi bộ", "Tổ viên đầu mối", "Tổng số hồ sơ", "Đã rà soát", "Đã chuẩn bị", "Đã quét (số hóa xong)", "KTCL đạt", "Đã ký số", "Đã cập nhật CSDL", "Đã hoàn trả", "% hoàn thành"];
+    const lines = [head.join(",")];
+    DB.chibos.forEach((cb, i) => {
+      const ms = DB.members.filter(m => m.chiboId === cb.id); if(!ms.length) return;
+      const cnt = t => ms.filter(m => m.stage >= t).length;
+      const dm = DB.users.filter(u => u.chibo === cb.id).map(u => u.name).join("; ");
+      const pct = ms.length ? Math.round(ms.filter(m => m.stage === 8).length * 100 / ms.length) : 0;
+      lines.push([i + 1, '"' + cb.name + '"', '"' + dm + '"', ms.length, cnt(1), cnt(1), cnt(3), cnt(5), cnt(6), cnt(7), ms.filter(m => m.stage === 8).length, pct + "%"].join(","));
+    });
+    download("tien-do-so-hoa.csv", lines.join("\r\n"), "text/csv;charset=utf-8"); toast("Đã xuất CSV tiến độ");
+  };
+  $("#imJson").onchange = e => {
+    const f = e.target.files[0]; if(!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const pkg = JSON.parse(r.result);
+        if(!pkg.members || !Array.isArray(pkg.members)) throw new Error("bad");
+        (pkg.chibos || []).forEach(c => { if(!DB.chibos.some(x => x.id === c.id) && !DB.chibos.some(x => x.name === c.name)) DB.chibos.push(c); });
+        let added = 0, updated = 0;
+        pkg.members.forEach(pm => {
+          const ex = DB.members.find(x => x.cccd && pm.cccd && x.cccd === pm.cccd);
+          if(ex){
+            const hist = [...(pm.history || []), ...(ex.history || [])].filter((h, i, a) => a.findIndex(y => y.ts === h.ts && y.action === h.action) === i);
+            Object.assign(ex, pm, {id: ex.id, history: hist}); updated++;
+          } else { DB.members.push(pm); added++; }
+        });
+        saveDB(); toast("Đã nạp gói: thêm " + added + ", cập nhật " + updated + " hồ sơ"); route();
+      } catch(err){ toast("File không đúng định dạng gói dữ liệu"); }
+    };
+    r.readAsText(f);
+  };
+  syncStatusLine();
+  const sLink = $("#syncLink"); if(sLink) sLink.onclick = syncLinkOpen;
+  const sCreate = $("#syncCreate"); if(sCreate) sCreate.onclick = syncLinkCreate;
+  const sUn = $("#syncUnlink"); if(sUn) sUn.onclick = () => { SYNC.handle = null; clearInterval(SYNC.timer); SYNC.timer = null; updateSyncChip(); syncStatusLine(); toast("Đã ngắt liên kết file dùng chung — app chạy ở chế độ máy lẻ"); };
+  const rst = $("#btnReset"); if(rst) rst.onclick = () => {
+    if(!confirm("Xóa toàn bộ dữ liệu trên máy này?")) return;
+    if(!confirm("Chắc chắn xóa? Hãy bảo đảm đã xuất sao lưu trước.")) return;
+    localStorage.removeItem(DBKEY); DB = seedDB(); saveDB(); toast("Đã khởi tạo lại dữ liệu"); route();
+  };
+}
+
+/* ================= QUẢN TRỊ ================= */
+function viewAdmin(v){
+  if(ME.role !== "admin"){
+    v.innerHTML = '<div class="card"><h2>Quản trị</h2><p class="small">Mục này chỉ dành cho Tổ trưởng. Tài khoản của bạn: <b>' + esc(ME.name) + "</b> — " + esc(ROLES[ME.role]) + '. Dùng nút “Đổi PIN” ở góc trên để đổi mã PIN cá nhân.</p></div>';
+    return;
+  }
+  const uRows = DB.users.map(u => "<tr><td><b>" + esc(u.name) + "</b></td><td>" + esc(u.username) + "</td>" +
+    '<td><select data-urole="' + u.id + '">' + Object.entries(ROLES).map(([k, l]) => '<option value="' + k + '"' + (u.role === k ? " selected" : "") + ">" + l + "</option>").join("") + "</select></td>" +
+    '<td><select data-ucb="' + u.id + '"><option value="">—</option>' + DB.chibos.map(c => '<option value="' + c.id + '"' + (u.chibo === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>").join("") + "</select></td>" +
+    '<td class="num"><input type="checkbox" data-uact="' + u.id + '"' + (u.active ? " checked" : "") + "></td>" +
+    '<td><button class="btn sm" data-upin="' + u.id + '">Đặt lại PIN</button></td></tr>').join("");
+  const cbRows = DB.chibos.map(c => "<tr><td>" + esc(c.name) + '</td><td><input data-cbcode="' + c.id + '" value="' + esc(c.code || "") + '" placeholder="46.CS048.TT006.CB008" style="width:210px"></td>' +
+    '<td class="num">' + DB.members.filter(m => m.chiboId === c.id).length + "</td></tr>").join("");
+  v.innerHTML =
+  '<div class="card"><h2>Tài khoản & phân quyền</h2><p class="small">Vai trò quyết định thao tác được phép: Nhóm A — rà soát, giao nhận, hoàn trả; Nhóm B — số hóa, đổi tên file; Nhóm C — kiểm tra chất lượng; Nhóm D — ký số, cập nhật CSDL, sao lưu; Tổ trưởng — toàn quyền.</p>' +
+    '<div style="overflow:auto"><table><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Chi bộ phụ trách</th><th style="width:70px">Hoạt động</th><th></th></tr>' + uRows + "</table></div>" +
+    '<h3>Thêm tài khoản</h3><div class="filters"><input id="nuName" placeholder="Họ tên"><input id="nuUser" placeholder="Tên đăng nhập"><select id="nuRole">' + Object.entries(ROLES).map(([k, l]) => '<option value="' + k + '">' + l + "</option>").join("") + '</select><button class="btn pri" id="nuAdd">Thêm</button></div>' +
+    '<p class="small">PIN mặc định của tài khoản mới / sau khi đặt lại: <b>123456</b>.</p></div>' +
+  '<div class="card"><h2>Mã thư mục chi bộ (theo Phụ lục 2)</h2><p class="small">Nhập mã tổ chức đảng của từng chi bộ theo cấu trúc [M1].[M2].[M3].[M4].[M5] (Quy định 208-QĐ/TW) để ứng dụng hiển thị đúng đường dẫn thư mục. Ví dụ: 46.000.036.001.015</p>' +
+    '<table><tr><th>Chi bộ</th><th>Mã thư mục</th><th style="width:90px">Số hồ sơ</th></tr>' + cbRows + "</table>" +
+    '<button class="btn pri" id="cbSave" style="margin-top:10px">Lưu mã thư mục</button></div>';
+  v.querySelectorAll("[data-urole]").forEach(s => s.onchange = () => { userById(s.dataset.urole).role = s.value; saveDB(); toast("Đã đổi vai trò"); });
+  v.querySelectorAll("[data-ucb]").forEach(s => s.onchange = () => { userById(s.dataset.ucb).chibo = s.value; saveDB(); toast("Đã gán chi bộ phụ trách"); });
+  v.querySelectorAll("[data-uact]").forEach(s => s.onchange = () => { userById(s.dataset.uact).active = s.checked; saveDB(); toast("Đã cập nhật trạng thái tài khoản"); });
+  v.querySelectorAll("[data-upin]").forEach(b => b.onclick = () => { userById(b.dataset.upin).pin = hashPin("123456"); saveDB(); toast("Đã đặt lại PIN = 123456"); });
+  $("#nuAdd").onclick = () => {
+    const name = $("#nuName").value.trim(), un = $("#nuUser").value.trim();
+    if(!name || !un){ toast("Nhập họ tên và tên đăng nhập"); return; }
+    if(DB.users.some(u => u.username === un)){ toast("Tên đăng nhập đã tồn tại"); return; }
+    DB.users.push({id: uid(), name, username: un, pin: hashPin("123456"), role: $("#nuRole").value, chibo: "", active: true});
+    saveDB(); toast("Đã thêm tài khoản"); viewAdmin(v);
+  };
+  $("#cbSave").onclick = () => { v.querySelectorAll("[data-cbcode]").forEach(i => { chiboById(i.dataset.cbcode).code = i.value.trim(); }); saveDB(); toast("Đã lưu mã thư mục"); };
+}
+
+/* ================= ĐỒNG BỘ LIÊN TỤC QUA FILE DÙNG CHUNG ================= */
+let SYNC = { handle: null, name: "", lastHash: "", timer: null, writing: false, lastAt: "" };
+function dbPayload(){ return JSON.stringify({kind: "sohoa-full", at: new Date().toISOString(), users: DB.users, chibos: DB.chibos, members: DB.members}); }
+function hashStr(s){ let h = 0; for(let i = 0; i < s.length; i++){ h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0; } return h.toString(16) + ":" + s.length; }
+function mergeExternal(pkg){
+  let changed = 0;
+  (pkg.chibos || []).forEach(pc => {
+    let lc = DB.chibos.find(x => x.id === pc.id) || DB.chibos.find(x => x.name === pc.name);
+    if(!lc){ DB.chibos.push(pc); changed++; }
+    else if(pc.code && pc.code !== lc.code){ lc.code = pc.code; changed++; }
+  });
+  (pkg.users || []).forEach(pu => {
+    const li = DB.users.findIndex(x => x.username === pu.username);
+    if(li < 0){ DB.users.push(pu); changed++; }
+    else if(JSON.stringify(DB.users[li]) !== JSON.stringify(pu)){ DB.users[li] = pu; changed++; }
+  });
+  if(ME){ const me2 = DB.users.find(u => u.username === ME.username); if(me2) ME = me2; }
+  (pkg.members || []).forEach(pm => {
+    const li = DB.members.findIndex(x => x.cccd && pm.cccd && x.cccd === pm.cccd);
+    if(li < 0){ DB.members.push(pm); changed++; return; }
+    const lm = DB.members[li];
+    const hist = [...(pm.history || []), ...(lm.history || [])].filter((h, i, a) => a.findIndex(y => y.ts === h.ts && y.action === h.action && y.user === h.user) === i);
+    if((pm.updatedAt || 0) > (lm.updatedAt || 0)){ DB.members[li] = Object.assign({}, pm, {id: lm.id, history: hist}); changed++; }
+    else if(hist.length !== (lm.history || []).length){ lm.history = hist; changed++; }
+  });
+  return changed;
+}
+function updateSyncChip(){
+  const chip = document.getElementById("syncChip"); if(!chip) return;
+  chip.textContent = SYNC.handle ? ("🔗 Đang đồng bộ" + (SYNC.lastAt ? " · " + SYNC.lastAt : "")) : "💾 Chế độ máy lẻ";
+}
+function syncStatusLine(){
+  const el = document.getElementById("syncStatus"); if(!el) return;
+  el.innerHTML = SYNC.handle
+    ? "Trạng thái: <b>đang liên kết</b> tới file <b>" + esc(SYNC.name) + "</b>" + (SYNC.lastAt ? " — đồng bộ gần nhất lúc " + SYNC.lastAt : "") + ". Dữ liệu trên máy này tự lưu vào file chung và tự gộp dữ liệu mới từ các máy khác mỗi 5 giây."
+    : "Trạng thái: <b>chưa liên kết</b> — ứng dụng đang chạy ở chế độ máy lẻ (dữ liệu chỉ lưu trên máy này).";
+}
+async function syncWrite(){
+  if(!SYNC.handle || SYNC.writing) return;
+  SYNC.writing = true;
+  try {
+    const data = dbPayload();
+    const w = await SYNC.handle.createWritable();
+    await w.write(data); await w.close();
+    SYNC.lastHash = hashStr(data);
+    SYNC.lastAt = nowStr().slice(11);
+  } catch(e){ /* file tạm thời không ghi được — lần lưu sau sẽ thử lại */ }
+  SYNC.writing = false;
+  updateSyncChip(); syncStatusLine();
+}
+async function syncReadMerge(){
+  if(!SYNC.handle || SYNC.writing) return;
+  try {
+    const f = await SYNC.handle.getFile();
+    const txt = await f.text();
+    if(!txt) return;
+    const h = hashStr(txt);
+    if(h === SYNC.lastHash) return;
+    const pkg = JSON.parse(txt);
+    const changed = mergeExternal(pkg);
+    SYNC.lastHash = h;
+    if(changed){
+      localStorage.setItem(DBKEY, JSON.stringify(DB));
+      SYNC.lastAt = nowStr().slice(11);
+      updateSyncChip(); syncStatusLine();
+      if(!document.querySelector(".modal.open")){ route(); toast("Đã gộp dữ liệu mới từ máy khác"); }
+    }
+  } catch(e){ /* bỏ qua, chu kỳ sau thử lại */ }
+}
+let syncSaveT = null;
+function syncSaveSoon(){
+  if(!SYNC.handle) return;
+  clearTimeout(syncSaveT);
+  syncSaveT = setTimeout(async () => { await syncReadMerge(); await syncWrite(); }, 700);
+}
+function syncStartPolling(){
+  clearInterval(SYNC.timer);
+  SYNC.timer = setInterval(syncReadMerge, 5000);
+}
+async function syncLinkOpen(){
+  if(!window.showOpenFilePicker){ toast("Trình duyệt này không hỗ trợ — hãy dùng Chrome hoặc Edge"); return; }
+  try {
+    const [h] = await window.showOpenFilePicker({types: [{description: "File dữ liệu dùng chung", accept: {"application/json": [".json"]}}]});
+    SYNC.handle = h; SYNC.name = h.name; SYNC.lastHash = "";
+    await syncReadMerge();
+    await syncWrite();
+    syncStartPolling(); updateSyncChip(); syncStatusLine();
+    toast("Đã liên kết file dùng chung: " + h.name);
+  } catch(e){ /* người dùng hủy chọn file */ }
+}
+async function syncLinkCreate(){
+  if(!window.showSaveFilePicker){ toast("Trình duyệt này không hỗ trợ — hãy dùng Chrome hoặc Edge"); return; }
+  try {
+    const h = await window.showSaveFilePicker({suggestedName: "du-lieu-so-hoa-dung-chung.json", types: [{description: "File dữ liệu dùng chung", accept: {"application/json": [".json"]}}]});
+    SYNC.handle = h; SYNC.name = h.name; SYNC.lastHash = "";
+    await syncWrite();
+    syncStartPolling(); updateSyncChip(); syncStatusLine();
+    toast("Đã tạo và liên kết file dùng chung: " + h.name);
+  } catch(e){ /* người dùng hủy */ }
+}
+
+/* ================= KHỞI TẠO ================= */
+function changePinModal(){
+  openModal("<h3>Đổi mã PIN</h3><label>PIN hiện tại</label><input type='password' id='cpOld'><label>PIN mới (ít nhất 6 ký tự)</label><input type='password' id='cpNew'><label>Nhập lại PIN mới</label><input type='password' id='cpNew2'>" +
+    '<div class="row"><button class="btn" onclick="closeModal()">Hủy</button><button class="btn pri" id="cpGo">Đổi PIN</button></div>');
+  $("#cpGo").onclick = () => {
+    if(ME.pin !== hashPin($("#cpOld").value.trim())){ toast("PIN hiện tại chưa đúng"); return; }
+    const n = $("#cpNew").value.trim();
+    if(n.length < 6){ toast("PIN mới cần ít nhất 6 ký tự"); return; }
+    if(n !== $("#cpNew2").value.trim()){ toast("PIN nhập lại chưa khớp"); return; }
+    ME.pin = hashPin(n); saveDB(); closeModal(); toast("Đã đổi PIN");
+  };
+}
+function demoSeed(){
+  const cb = n => DB.chibos.find(c => c.name.includes(n)).id;
+  const mk = (hoten, cccd, chiboId, doiTuong, dot, stage, docs) => ({id: uid() + cccd, hoten, cccd, chiboId, doiTuong, dot, note: "", stage, docs, history: [{ts: nowStr(), user: "Hệ thống (dữ liệu mẫu)", role: "", action: "Tạo hồ sơ mẫu", note: ""}]});
+  const D = (paper, n) => { const files = []; for(let i = 1; i <= n; i++) files.push(""); return {paper, files}; };
+  const full = {}; [1,2,3,4,5,7,37,43,45,46,47,50,52,61].forEach(s => full[s] = D(true, 1));
+  Object.keys(full).forEach(s => { const d = full[s]; d.files = d.files.map((_, i) => docFileName(+s, i + 1, d.files.length)); });
+  const part = {}; [1,2,3,5,37,43].forEach(s => part[s] = D(true, 1)); [1,2,3].forEach(s => part[s].files = [docFileName(s, 1, 1)]);
+  DB.members = [
+    mk("Nguyễn Văn An", "046082001234", cb("Quản trị Kinh doanh"), 2, "Đợt 1", 8, full),
+    mk("Trần Thị Bình", "046185002345", cb("Quản trị Kinh doanh"), 3, "Đợt 1", 3, full),
+    mk("Lê Văn Cường", "046079003456", cb("Kinh tế chính trị"), 4, "Đợt 2", 2, part),
+    mk("Phạm Thị Dung", "046190004567", cb("Truyền thông và Tuyển sinh"), 3, "Đợt 1", 5, full),
+    mk("Hoàng Văn Em", "046201005678", cb("Sinh viên"), 4, "Đợt 4", 0, {})
+  ];
+  saveDB();
+}
+loadDB();
+if(new URLSearchParams(location.search).get("demo") === "1" && !DB.members.length) demoSeed();
+(function init(){
+  const saved = sessionStorage.getItem("sohoa_user");
+  fillLogin();
+  if(saved && userById(saved)){ ME = userById(saved); enterApp(); }
+  $("#lgBtn").onclick = doLogin;
+  $("#lgPin").addEventListener("keydown", e => { if(e.key === "Enter") doLogin(); });
+  $("#btnOut").onclick = doLogout;
+  $("#btnPin").onclick = changePinModal;
+  const q = new URLSearchParams(location.search);
+  if(q.get("demo") === "1" && !ME){
+    ME = DB.users[0]; sessionStorage.setItem("sohoa_user", ME.id); enterApp();
+  }
+  if(q.get("demo") === "1" && ME){
+    const vw = q.get("view");
+    if(vw === "detail"){ const m = DB.members.find(x => x.stage === 3) || DB.members[0]; if(m) location.hash = "#/hoso/" + m.id; }
+    else if(vw) location.hash = "#/" + vw;
+    route();
+  }
+})();
+</script>
+</body>
+</html>
