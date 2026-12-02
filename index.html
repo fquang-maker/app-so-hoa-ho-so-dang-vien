@@ -208,12 +208,12 @@ const STAGES = [
  {n:"Đang số hóa", cls:"t2", owner:"B"},
  {n:"Chờ kiểm tra chất lượng", cls:"t3", owner:"C"},
  {n:"KTCL không đạt — trả lại", cls:"t4", owner:"B"},
- {n:"Đạt KTCL — chờ ký số", cls:"t5", owner:"D"},
- {n:"Đã ký số — chờ cập nhật CSDL", cls:"t6", owner:"D"},
+ {n:"Đạt KTCL — chờ ký số", cls:"t5", owner:"A"},
+ {n:"Đã ký số — chờ cập nhật CSDL", cls:"t6", owner:"A"},
  {n:"Đã lên CSDL — chờ hoàn trả", cls:"t7", owner:"A"},
  {n:"Hoàn thành", cls:"t8", owner:""}
 ];
-const ROLES = {admin:"Tổ trưởng", A:"Nhóm A — Rà soát & Giao nhận", B:"Nhóm B — Số hóa", C:"Nhóm C — Kiểm tra chất lượng", D:"Nhóm D — Ký số & Hệ thống"};
+const ROLES = {admin:"Tổ trưởng", A:"Nhóm A — Rà soát, Giao nhận & Bàn giao ký số", B:"Nhóm B — Số hóa", C:"Nhóm C — Kiểm tra chất lượng"};
 const DOI_TUONG = {1:"(1) Cán bộ diện cấp ủy quản lý",2:"(2) Lãnh đạo, quản lý chủ chốt",3:"(3) Hồ sơ dùng thường xuyên",4:"(4) Hồ sơ còn lại"};
 
 /* ================= TIỆN ÍCH ================= */
@@ -287,13 +287,13 @@ function seedDB(){
     U("Lâm Hoàng My","my.lh","C",cb("Chi bộ Phòng Khoa học, Công nghệ và Hợp tác quốc tế")),
     U("Nguyễn Thị Ngọc Tú","tu.ntn","C",cb("Chi bộ Sinh viên")),
     U("Phạm Thị Thùy Trang","trang.ptt","C",cb("Chi bộ Sinh viên")),
-    U("Phan Vũ Quang","quang.pv","D",cb("Chi bộ Phòng Truyền thông và Tuyển sinh")),
-    U("Nguyễn Trạch Công","cong.nt","D",cb("Chi bộ Sinh viên"))
+    U("Phan Vũ Quang","quang.pv","A",cb("Chi bộ Phòng Truyền thông và Tuyển sinh")),
+    U("Nguyễn Trạch Công","cong.nt","B",cb("Chi bộ Sinh viên"))
   ];
   return { users, chibos, members: [], created: new Date().toISOString() };
 }
 function loadDB(){
-  try { const raw = localStorage.getItem(DBKEY); if(raw){ DB = JSON.parse(raw); const c1 = backfillChiboCodes(); const c3 = normalizeDots(); if(c1 || c3) saveDB(); return; } } catch(e){}
+  try { const raw = localStorage.getItem(DBKEY); if(raw){ DB = JSON.parse(raw); const c1 = backfillChiboCodes(); const c3 = normalizeDots(); const c4 = normalizeRoles(); if(c1 || c3 || c4) saveDB(); return; } } catch(e){}
   DB = seedDB(); saveDB();
 }
 function saveDB(){ localStorage.setItem(DBKEY, JSON.stringify(DB)); if(typeof syncSaveSoon === "function") syncSaveSoon(); }
@@ -304,7 +304,7 @@ function canDo(action){
   if(ME.role === "admin") return true;
   const P = {
     manageMembers: ["A"], review: ["A"], returnDossier: ["A"],
-    digitize: ["B"], quality: ["C"], sign: ["D"], backup: ["D"]
+    digitize: ["B"], quality: ["C"], sign: ["A"], backup: ["A"]
   };
   return (P[action] || []).includes(ME.role);
 }
@@ -434,6 +434,14 @@ function viewDashboard(v){
 let LF = {q:"", chibo:"", stage:"", dot:"", st:"", group:false};
 const DOTS = ["Đợt 1", "Đợt 2", "Đợt 3", "Đợt 4"];
 let SEL = new Set();
+function normalizeRoles(){
+  /* Bỏ Nhóm D: người của Nhóm D dồn qua Nhóm A và Nhóm B */
+  let changed = false;
+  (DB.users || []).forEach(u => {
+    if(u.role === "D"){ u.role = (u.username === "cong.nt") ? "B" : "A"; changed = true; }
+  });
+  return changed;
+}
 function normalizeDots(){
   let changed = false;
   (DB.members || []).forEach(m => {
@@ -1005,7 +1013,7 @@ function viewAdmin(v){
   const cbRows = DB.chibos.map(c => "<tr><td>" + esc(c.name) + '</td><td><input data-cbcode="' + c.id + '" value="' + esc(c.code || "") + '" placeholder="46.CS048.TT006.CB008" style="width:210px"></td>' +
     '<td class="num">' + DB.members.filter(m => m.chiboId === c.id).length + "</td></tr>").join("");
   v.innerHTML =
-  '<div class="card"><h2>Tài khoản & phân quyền</h2><p class="small">Vai trò quyết định thao tác được phép: Nhóm A — rà soát, giao nhận, hoàn trả; Nhóm B — số hóa, đổi tên file; Nhóm C — kiểm tra chất lượng; Nhóm D — ký số, cập nhật CSDL, sao lưu; Tổ trưởng — toàn quyền.</p>' +
+  '<div class="card"><h2>Tài khoản & phân quyền</h2><p class="small">Vai trò quyết định thao tác được phép: Nhóm A — rà soát, giao nhận, bàn giao ký số, cập nhật CSDL, hoàn trả, sao lưu; Nhóm B — số hóa; Nhóm C — kiểm tra chất lượng; Tổ trưởng — toàn quyền.</p>' +
     '<div style="overflow:auto"><table><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Chi bộ phụ trách</th><th style="width:70px">Hoạt động</th><th></th></tr>' + uRows + "</table></div>" +
     '<h3>Thêm tài khoản</h3><div class="filters"><input id="nuName" placeholder="Họ tên"><input id="nuUser" placeholder="Tên đăng nhập"><select id="nuRole">' + Object.entries(ROLES).map(([k, l]) => '<option value="' + k + '">' + l + "</option>").join("") + '</select><button class="btn pri" id="nuAdd">Thêm</button></div>' +
     '<p class="small">PIN mặc định của tài khoản mới / sau khi đặt lại: <b>123456</b>.</p></div>' +
