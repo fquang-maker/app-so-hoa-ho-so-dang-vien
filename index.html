@@ -941,6 +941,14 @@ function download(name, text, type){
 function viewTransfer(v){
   const dots = [...new Set(DB.members.map(m => m.dot).filter(Boolean))].sort();
   v.innerHTML =
+  '<div class="card"><h2>🌐 Đồng bộ qua Internet</h2>' +
+    '<p class="small">Các máy mở ứng dụng ở bất cứ đâu có Internet, nhập <b>cùng một địa chỉ máy chủ và cùng một Mã đồng bộ</b> rồi bấm <b>Bật đồng bộ Internet</b> một lần duy nhất trên mỗi máy. Từ đó mọi thao tác tự động đẩy lên máy chủ dữ liệu (Firebase của tài khoản Google đơn vị); máy khác tự gộp dữ liệu mới sau vài giây. Mã đồng bộ đóng vai trò mật khẩu của phòng dữ liệu — chỉ chia sẻ trong Tổ công tác. Khi đã bật đồng bộ Internet, không dùng đồng thời chế độ file dùng chung mạng nội bộ.</p>' +
+    '<label>Địa chỉ máy chủ dữ liệu</label><input id="netBase" value="' + esc(NET.base || DEFAULT_NET_BASE) + '" placeholder="https://…firebasedatabase.app">' +
+    '<label>Mã đồng bộ</label><input id="netPass" type="text" placeholder="' + (NET.room ? "•••••••• (đã lưu trên máy này — nhập lại nếu muốn đổi)" : "Nhập mã đồng bộ do Tổ trưởng cấp") + '">' +
+    '<p class="small" id="netStatus" style="margin-top:6px"></p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+    '<button class="btn pri" id="netOn">🌐 Bật đồng bộ Internet</button>' +
+    '<button class="btn danger" id="netOff">⏸ Tắt đồng bộ Internet</button></div></div>' +
   '<div class="card"><h2>Đồng bộ liên tục qua file dùng chung (mạng nội bộ)</h2>' +
     '<p class="small">Cách dùng: đặt <b>một file dữ liệu dùng chung</b> trong thư mục được chia sẻ trên mạng nội bộ của phòng làm việc (thư mục share của một máy chủ trì, hoặc ổ đĩa mạng). Mỗi máy mở ứng dụng rồi bấm <b>“Liên kết tới file dùng chung”</b> một lần duy nhất. Từ đó, mọi thao tác trên bất kỳ máy nào đều tự động lưu vào file chung; các máy còn lại tự gộp dữ liệu mới sau vài giây — không cần xuất/nạp thủ công nữa. Chỉ dùng được trên trình duyệt Chrome hoặc Edge.</p>' +
     '<p class="small" id="syncStatus" style="margin-top:6px"></p>' +
@@ -1005,6 +1013,20 @@ function viewTransfer(v){
     r.readAsText(f);
   };
   syncStatusLine();
+  netStatusLine();
+  const nOn = $("#netOn"); if(nOn) nOn.onclick = async () => {
+    const base = $("#netBase").value.trim().replace(/\/+$/, "");
+    const pass = $("#netPass").value.trim();
+    if(!base){ toast("Cần nhập địa chỉ máy chủ dữ liệu"); return; }
+    if(!pass && !NET.room){ toast("Cần nhập mã đồng bộ"); return; }
+    NET.base = base;
+    if(pass) NET.room = await roomKeyFromPass(pass);
+    NET.on = true; NET.etag = ""; NET.lastHash = "";
+    if(SYNC.handle){ SYNC.handle = null; clearInterval(SYNC.timer); SYNC.timer = null; }
+    netCfgSave(); netStart(); updateSyncChip(); netStatusLine(); syncStatusLine();
+    toast("Đã bật đồng bộ Internet — đang đồng bộ…");
+  };
+  const nOff = $("#netOff"); if(nOff) nOff.onclick = () => { NET.on = false; netStop(); netCfgSave(); updateSyncChip(); netStatusLine(); toast("Đã tắt đồng bộ Internet — app chạy ở chế độ máy lẻ"); };
   const sLink = $("#syncLink"); if(sLink) sLink.onclick = syncLinkOpen;
   const sCreate = $("#syncCreate"); if(sCreate) sCreate.onclick = syncLinkCreate;
   const sUn = $("#syncUnlink"); if(sUn) sUn.onclick = () => { SYNC.handle = null; clearInterval(SYNC.timer); SYNC.timer = null; updateSyncChip(); syncStatusLine(); toast("Đã ngắt liên kết file dùng chung — app chạy ở chế độ máy lẻ"); };
@@ -1079,7 +1101,9 @@ function mergeExternal(pkg){
 }
 function updateSyncChip(){
   const chip = document.getElementById("syncChip"); if(!chip) return;
-  chip.textContent = SYNC.handle ? ("🔗 Đang đồng bộ" + (SYNC.lastAt ? " · " + SYNC.lastAt : "")) : "💾 Chế độ máy lẻ";
+  chip.textContent = (typeof NET !== "undefined" && NET.on)
+    ? ("🌐 Đồng bộ Internet" + (NET.lastAt ? " · " + NET.lastAt : ""))
+    : SYNC.handle ? ("🔗 Đang đồng bộ" + (SYNC.lastAt ? " · " + SYNC.lastAt : "")) : "💾 Chế độ máy lẻ";
 }
 function syncStatusLine(){
   const el = document.getElementById("syncStatus"); if(!el) return;
@@ -1121,6 +1145,7 @@ async function syncReadMerge(){
 }
 let syncSaveT = null;
 function syncSaveSoon(){
+  if(typeof NET !== "undefined" && NET.on) netSaveSoon();
   if(!SYNC.handle) return;
   clearTimeout(syncSaveT);
   syncSaveT = setTimeout(async () => { await syncReadMerge(); await syncWrite(); }, 700);
@@ -1129,6 +1154,84 @@ function syncStartPolling(){
   clearInterval(SYNC.timer);
   SYNC.timer = setInterval(syncReadMerge, 5000);
 }
+
+/* ================= ĐỒNG BỘ QUA INTERNET (Firebase Realtime Database — REST) ================= */
+const NETKEY = DBKEY + "_net";
+const DEFAULT_NET_BASE = "https://so-hoa-dang-vien-default-rtdb.asia-southeast1.firebasedatabase.app";
+let NET = { on: false, base: "", room: "", etag: "", lastHash: "", timer: null, busy: false, lastAt: "" };
+async function roomKeyFromPass(pass){
+  const s = "sohoa::" + pass;
+  try {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+  } catch(e){
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for(let i = 0; i < s.length; i++){ const ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0") + hashStr(s);
+  }
+}
+function netCfgSave(){ try { localStorage.setItem(NETKEY, JSON.stringify({on: NET.on, base: NET.base, room: NET.room})); } catch(e){} }
+function netCfgLoad(){ try { const c = JSON.parse(localStorage.getItem(NETKEY) || "null"); if(c){ NET.on = !!c.on; NET.base = c.base || ""; NET.room = c.room || ""; } } catch(e){} }
+function netUrl(){ return NET.base.replace(/\/+$/, "") + "/rooms/" + NET.room + "/db.json"; }
+function netStatusLine(){
+  const el = document.getElementById("netStatus"); if(!el) return;
+  el.innerHTML = NET.on
+    ? "Trạng thái: <b>đang bật</b> — máy chủ <b>" + esc(NET.base) + "</b>" + (NET.lastAt ? " — đồng bộ gần nhất lúc " + NET.lastAt : "") + ". Mọi thao tác tự đẩy lên máy chủ; dữ liệu mới từ máy khác tự gộp về sau vài giây."
+    : "Trạng thái: <b>chưa bật</b> đồng bộ Internet.";
+}
+async function netPull(){
+  if(!NET.on || NET.busy) return;
+  NET.busy = true;
+  try {
+    const headers = {"X-Firebase-ETag": "true"};
+    if(NET.etag) headers["If-None-Match"] = NET.etag;
+    const r = await fetch(netUrl(), {headers, cache: "no-store"});
+    if(r.status === 304){ NET.busy = false; return; }
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    NET.etag = r.headers.get("ETag") || "";
+    const txt = await r.text();
+    if(txt && txt !== "null"){
+      const h = hashStr(txt);
+      if(h !== NET.lastHash){
+        const changed = mergeExternal(JSON.parse(txt));
+        NET.lastHash = h;
+        if(changed){
+          localStorage.setItem(DBKEY, JSON.stringify(DB));
+          NET.lastAt = nowStr().slice(11);
+          if(!document.querySelector(".modal.open")){ route(); toast("Đã gộp dữ liệu mới từ máy khác (Internet)"); }
+        }
+      }
+    }
+  } catch(e){ /* mạng chập chờn — chu kỳ sau thử lại */ }
+  NET.busy = false;
+  updateSyncChip(); netStatusLine();
+}
+async function netPush(){
+  if(!NET.on || NET.busy) return;
+  try {
+    const data = dbPayload();
+    const r = await fetch(netUrl() + "?print=silent", {method: "PUT", headers: {"Content-Type": "application/json"}, body: data});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    NET.etag = r.headers.get("ETag") || NET.etag;
+    NET.lastHash = hashStr(data);
+    NET.lastAt = nowStr().slice(11);
+  } catch(e){ /* chu kỳ sau thử lại */ }
+  updateSyncChip(); netStatusLine();
+}
+let netSaveT = null;
+function netSaveSoon(){
+  if(!NET.on) return;
+  clearTimeout(netSaveT);
+  netSaveT = setTimeout(async () => { await netPull(); await netPush(); }, 1200);
+}
+function netStart(){
+  clearInterval(NET.timer);
+  NET.timer = setInterval(netPull, 10000);
+  (async () => { await netPull(); await netPush(); })();
+}
+function netStop(){ clearInterval(NET.timer); NET.timer = null; }
 async function syncLinkOpen(){
   if(!window.showOpenFilePicker){ toast("Trình duyệt này không hỗ trợ — hãy dùng Chrome hoặc Edge"); return; }
   try {
@@ -1180,6 +1283,8 @@ function demoSeed(){
   saveDB();
 }
 loadDB();
+netCfgLoad();
+if(NET.on && NET.base && NET.room) netStart();
 if(new URLSearchParams(location.search).get("demo") === "1" && !DB.members.length) demoSeed();
 (function init(){
   const saved = sessionStorage.getItem("sohoa_user");
