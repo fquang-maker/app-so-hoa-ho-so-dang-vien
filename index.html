@@ -852,7 +852,8 @@ function phieuTongHopHTML(dot){
     '<table class="docs"><tr><th style="width:36px">TT</th><th>Họ và tên</th><th style="width:112px">Số CCCD</th><th>Chi bộ</th><th style="width:66px">Số loại giấy tờ</th><th style="width:60px">Rà soát</th><th style="width:60px">Số hóa</th><th style="width:60px">Dò soát</th><th style="width:54px">Đạt</th><th style="width:180px">Ghi chú</th></tr>' +
     rows + "</table>" +
     '<p class="sum">Cách dùng: in phiếu này để theo dõi thủ công tại phòng làm việc — đánh dấu ✓ vào các cột Rà soát / Số hóa / Dò soát / Đạt khi hồ sơ hoàn thành từng bước; cột “Số loại giấy tờ” do ứng dụng điền theo checklist đã rà soát. Sau khi chốt phiếu, Tổ trưởng đối chiếu và đánh dấu giai đoạn tương ứng trong ứng dụng.</p>' +
-    '<table class="sign"><tr><td>Người lập phiếu<br><i>(Ký, ghi rõ họ tên)</i></td><td>TỔ TRƯỞNG TỔ CÔNG TÁC<br><i>(Ký, ghi rõ họ tên)</i></td></tr></table></div>';
+    '<div class="giao"><b>BÀN GIAO HỒ SƠ:</b> &nbsp; Ngày giao: ……/……/………… &nbsp;&nbsp;·&nbsp;&nbsp; Ngày nhận: ……/……/…………</div>' +
+    '<table class="sign"><tr><td>Người giao<br><i>(Ký, ghi rõ họ tên)</i></td><td>TỔ TRƯỞNG TỔ CÔNG TÁC<br><i>(Ký, ghi rõ họ tên)</i></td><td>Người nhận<br><i>(Ký, ghi rõ họ tên)</i></td></tr></table></div>';
 }
 function printTongHop(dot){
   const css = "@page{size:A4 landscape;margin:11mm}" +
@@ -865,7 +866,8 @@ function printTongHop(dot){
     "table.docs th{background:#e8e8e8;text-align:center;font-size:11.5pt}" +
     "td.c{text-align:center}.bx{font-size:13pt;line-height:1}" +
     ".sum{font-size:11.5pt;margin:8px 0 0}" +
-    "table.sign{margin-top:10px}table.sign td{width:50%;text-align:center;vertical-align:top;padding:0 8px;height:95px;font-size:11.5pt}";
+    ".giao{font-size:12pt;margin-top:10px}" +
+    "table.sign{margin-top:6px}table.sign td{width:33.33%;text-align:center;vertical-align:top;padding:0 8px;height:95px;font-size:11.5pt}";
   const html = "<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><title>Phiếu theo dõi tổng hợp — " + esc(dot) + "</title><style>" + css + "</style></head><body>" +
     phieuTongHopHTML(dot) +
     "<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>";
