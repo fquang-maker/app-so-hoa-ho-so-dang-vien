@@ -304,7 +304,7 @@ function canDo(action){
   if(ME.role === "admin") return true;
   const P = {
     manageMembers: ["A"], review: ["A"], returnDossier: ["A"],
-    digitize: ["B"], quality: ["C"], sign: ["A"], backup: ["A"]
+    digitize: ["B"], quality: ["C"], sign: ["A"], backup: ["A", "B"]
   };
   return (P[action] || []).includes(ME.role);
 }
