@@ -206,14 +206,14 @@ const STAGES = [
  {n:"Mới nhập — chờ rà soát", cls:"t0", owner:"A"},
  {n:"Đã rà soát — chờ số hóa", cls:"t1", owner:"B"},
  {n:"Đang số hóa", cls:"t2", owner:"B"},
- {n:"Chờ kiểm tra chất lượng", cls:"t3", owner:"C"},
+ {n:"Chờ kiểm tra chất lượng", cls:"t3", owner:"B"},
  {n:"KTCL không đạt — trả lại", cls:"t4", owner:"B"},
  {n:"Đạt KTCL — chờ ký số", cls:"t5", owner:"A"},
  {n:"Đã ký số — chờ cập nhật CSDL", cls:"t6", owner:"A"},
  {n:"Đã lên CSDL — chờ hoàn trả", cls:"t7", owner:"A"},
  {n:"Hoàn thành", cls:"t8", owner:""}
 ];
-const ROLES = {admin:"Tổ trưởng", A:"Nhóm A — Rà soát, Giao nhận & Bàn giao ký số", B:"Nhóm B — Số hóa", C:"Nhóm C — Kiểm tra chất lượng"};
+const ROLES = {admin:"Tổ trưởng", A:"Nhóm A — Rà soát, Giao nhận & Bàn giao ký số", B:"Nhóm B — Số hóa & Kiểm tra chất lượng"};
 const DOI_TUONG = {1:"(1) Cán bộ diện cấp ủy quản lý",2:"(2) Lãnh đạo, quản lý chủ chốt",3:"(3) Hồ sơ dùng thường xuyên",4:"(4) Hồ sơ còn lại"};
 
 /* ================= TIỆN ÍCH ================= */
@@ -278,15 +278,15 @@ function seedDB(){
     U("Hoàng Thị Kim Tuyến","tuyen.htk","A",cb("Chi bộ Phòng Tổ chức – Hành chính")),
     U("Cái Thị Thanh Lâm","lam.ctt","A",cb("Chi bộ Phòng Khảo thí – Bảo đảm chất lượng giáo dục")),
     U("Trần Hà Thành Trung","trung.tht","A",cb("Chi bộ Phòng Kế hoạch – Tài chính")),
-    U("Nguyễn Ánh Dương","duong.na","B",cb("Chi bộ Khoa Quản trị Kinh doanh")),
+    U("Nguyễn Ánh Dương","duong.na","A",cb("Chi bộ Khoa Quản trị Kinh doanh")),
     U("Nguyễn Thị Vĩnh Hằng","hang.ntv","B",cb("Chi bộ Khoa Kinh tế và Phát triển")),
     U("Đặng Thị Yến","yen.dt","B",cb("Chi bộ Khoa Hệ thống thông tin kinh tế")),
     U("Nguyễn Thế Thìn","thin.nt","B",cb("Chi bộ Khoa Kinh tế chính trị")),
-    U("Nguyễn Ngọc Thủy","thuy.nn","B",cb("Chi bộ Khoa Kế toán – Tài chính")),
+    U("Nguyễn Ngọc Thủy","thuy.nn","A",cb("Chi bộ Khoa Kế toán – Tài chính")),
     U("Trần Thị Hoài","hoai.tt","B",cb("Chi bộ Khoa Marketing và Thương mại")),
-    U("Lâm Hoàng My","my.lh","C",cb("Chi bộ Phòng Khoa học, Công nghệ và Hợp tác quốc tế")),
-    U("Nguyễn Thị Ngọc Tú","tu.ntn","C",cb("Chi bộ Sinh viên")),
-    U("Phạm Thị Thùy Trang","trang.ptt","C",cb("Chi bộ Sinh viên")),
+    U("Lâm Hoàng My","my.lh","B",cb("Chi bộ Phòng Khoa học, Công nghệ và Hợp tác quốc tế")),
+    U("Nguyễn Thị Ngọc Tú","tu.ntn","B",cb("Chi bộ Sinh viên")),
+    U("Phạm Thị Thùy Trang","trang.ptt","B",cb("Chi bộ Sinh viên")),
     U("Phan Vũ Quang","quang.pv","B",cb("Chi bộ Phòng Truyền thông và Tuyển sinh")),
     U("Nguyễn Trạch Công","cong.nt","B",cb("Chi bộ Sinh viên"))
   ];
@@ -304,7 +304,7 @@ function canDo(action){
   if(ME.role === "admin") return true;
   const P = {
     manageMembers: ["A"], review: ["A"], returnDossier: ["A"],
-    digitize: ["B"], quality: ["C"], sign: ["A"], backup: ["A", "B"]
+    digitize: ["B"], quality: ["B"], sign: ["A"], backup: ["A", "B"]
   };
   return (P[action] || []).includes(ME.role);
 }
@@ -321,6 +321,19 @@ function addHist(m, action, note){
   m.history = m.history || [];
   m.history.unshift({ts: nowStr(), user: ME ? ME.name : "—", role: ME ? ME.role : "", action, note: note || ""});
   m.updatedAt = Date.now();
+}
+function digitizedBy(m){
+  /* Thành viên đã thực hiện số hóa hồ sơ này (theo lịch sử chuyển giai đoạn) */
+  const names = new Set();
+  (m.history || []).forEach(h => {
+    if(h.action && (h.action.includes("→ Đang số hóa") || h.action.includes("→ Chờ kiểm tra chất lượng"))) names.add(h.user);
+  });
+  return names;
+}
+function ktclGuard(m){
+  if(!ME || ME.role === "admin") return true;
+  if(digitizedBy(m).has(ME.name)){ toast("Bạn đã số hóa hồ sơ này — theo quy định, thành viên khác của Nhóm B phải dò soát (KTCL)"); return false; }
+  return true;
 }
 function moveStage(m, to, note){
   const from = m.stage;
@@ -438,10 +451,16 @@ let LF = {q:"", chibo:"", stage:"", dot:"", st:"", group:false};
 const DOTS = ["Đợt 1", "Đợt 2", "Đợt 3", "Đợt 4"];
 let SEL = new Set();
 function normalizeRoles(){
-  /* Bỏ hẳn Nhóm D: Phan Vũ Quang và Nguyễn Trạch Công chuyển qua Nhóm B — Số hóa */
+  /* Cơ cấu 02 nhóm từ 03/12/2026: bỏ hẳn Nhóm C (trước đó đã bỏ Nhóm D).
+     Nhóm B vừa số hóa vừa dò soát (KTCL): My, Tú, Trang -> B; Quang, Công -> B.
+     Dương, Thủy -> A (hỗ trợ rà soát theo lịch giảng dạy). */
   let changed = false;
+  const TO_B = ["quang.pv", "cong.nt", "my.lh", "tu.ntn", "trang.ptt"];
+  const TO_A = ["duong.na", "thuy.nn"];
   (DB.users || []).forEach(u => {
-    if(u.username === "quang.pv" || u.username === "cong.nt"){ if(u.role !== "B"){ u.role = "B"; changed = true; } }
+    if(TO_B.includes(u.username)){ if(u.role !== "B"){ u.role = "B"; changed = true; } }
+    else if(TO_A.includes(u.username)){ if(u.role !== "A"){ u.role = "A"; changed = true; } }
+    else if(u.role === "C"){ u.role = "B"; changed = true; }
     else if(u.role === "D"){ u.role = "A"; changed = true; }
   });
   return changed;
@@ -877,8 +896,8 @@ function viewDetail(v, id){
       if(cc.coreMissing.length && !confirm("Hồ sơ còn thiếu tài liệu bắt buộc (STT " + cc.coreMissing.join(", ") + "). Vẫn gửi kiểm tra chất lượng?")) return;
       doMove(3);
     }
-    else if(a === "to5") doMove(5);
-    else if(a === "to4") doMove(4, true);
+    else if(a === "to5"){ if(!ktclGuard(m)) return; doMove(5); }
+    else if(a === "to4"){ if(!ktclGuard(m)) return; doMove(4, true); }
     else if(a === "to6") doMove(6);
     else if(a === "to7") doMove(7);
     else if(a === "to8") doMove(8);
@@ -1156,7 +1175,7 @@ function viewAdmin(v){
   const cbRows = DB.chibos.map(c => "<tr><td>" + esc(c.name) + '</td><td><input data-cbcode="' + c.id + '" value="' + esc(c.code || "") + '" placeholder="46.CS048.TT006.CB008" style="width:210px"></td>' +
     '<td class="num">' + DB.members.filter(m => m.chiboId === c.id).length + "</td></tr>").join("");
   v.innerHTML =
-  '<div class="card"><h2>Tài khoản & phân quyền</h2><p class="small">Vai trò quyết định thao tác được phép: Nhóm A — rà soát, giao nhận, bàn giao ký số, cập nhật CSDL, hoàn trả, sao lưu; Nhóm B — số hóa; Nhóm C — kiểm tra chất lượng; Tổ trưởng — toàn quyền.</p>' +
+  '<div class="card"><h2>Tài khoản & phân quyền</h2><p class="small">Vai trò quyết định thao tác được phép: Nhóm A — rà soát, giao nhận, bàn giao ký số, cập nhật CSDL, hoàn trả, sao lưu; Nhóm B — số hóa và kiểm tra chất lượng (dò soát; không tự kiểm tra hồ sơ mình đã số hóa); Tổ trưởng — toàn quyền.</p>' +
     '<div style="overflow:auto"><table><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Chi bộ phụ trách</th><th style="width:70px">Hoạt động</th><th></th></tr>' + uRows + "</table></div>" +
     '<h3>Thêm tài khoản</h3><div class="filters"><input id="nuName" placeholder="Họ tên"><input id="nuUser" placeholder="Tên đăng nhập"><select id="nuRole">' + Object.entries(ROLES).map(([k, l]) => '<option value="' + k + '">' + l + "</option>").join("") + '</select><button class="btn pri" id="nuAdd">Thêm</button></div>' +
     '<p class="small">PIN mặc định của tài khoản mới / sau khi đặt lại: <b>123456</b>.</p></div>' +
