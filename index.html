@@ -365,6 +365,7 @@ function doLogout(){
 const TABS = [
   ["#/tongquan", "Tổng quan"],
   ["#/hoso", "Danh sách hồ sơ"],
+  ["#/sanluong", "Sản lượng & thù lao"],
   ["#/bangiao", "Bàn giao & Sao lưu"],
   ["#/quantri", "Quản trị"]
 ];
@@ -386,6 +387,7 @@ function route(){
   const v = $("#view");
   if(h.startsWith("#/hoso/")) viewDetail(v, h.split("/")[2]);
   else if(h.startsWith("#/hoso")) viewList(v);
+  else if(h.startsWith("#/sanluong")) viewStats(v);
   else if(h.startsWith("#/bangiao")) viewTransfer(v);
   else if(h.startsWith("#/quantri")) viewAdmin(v);
   else viewDashboard(v);
@@ -901,11 +903,52 @@ function download(name, text, type){
   a.href = URL.createObjectURL(new Blob(["\ufeff" + text], {type: type || "application/json;charset=utf-8"}));
   a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+/* ================= SẢN LƯỢNG & THÙ LAO ================= */
+function computeStats(){
+  const per = {};
+  const ensure = n => per[n] || (per[n] = {review:0, digitize:0, qcPass:0, qcFail:0, sign:0, csdl:0, ret:0, err:0});
+  DB.members.forEach(m => {
+    let lastDig = "";
+    [...(m.history || [])].reverse().forEach(h => {
+      if(!h.action || h.action.indexOf("Chuyển giai đoạn:") !== 0) return;
+      const target = h.action.split("→").pop().trim();
+      const idx = STAGES.findIndex(s => s.n === target);
+      if(idx < 0) return;
+      const s = ensure(h.user);
+      if(idx === 1) s.review++;
+      else if(idx === 3){ s.digitize++; lastDig = h.user; }
+      else if(idx === 5) s.qcPass++;
+      else if(idx === 4){ s.qcFail++; if(lastDig) ensure(lastDig).err++; }
+      else if(idx === 6) s.sign++;
+      else if(idx === 7) s.csdl++;
+      else if(idx === 8) s.ret++;
+    });
+  });
+  return per;
+}
+function statPoints(s){
+  return Math.round((s.review * 1.0 + s.digitize * 1.0 + s.qcPass * 1.2 + s.sign * 0.5 + s.csdl * 0.5 + s.ret * 0.5) * 10) / 10;
+}
+function viewStats(v){
+  const per = computeStats();
+  const rows = DB.users.map(u => ({u, s: per[u.name] || {review:0, digitize:0, qcPass:0, qcFail:0, sign:0, csdl:0, ret:0, err:0}}))
+    .sort((a, b) => statPoints(b.s) - statPoints(a.s));
+  const tot = rows.reduce((a, r) => ({review: a.review + r.s.review, digitize: a.digitize + r.s.digitize, qcPass: a.qcPass + r.s.qcPass, qcFail: a.qcFail + r.s.qcFail, err: a.err + r.s.err, pts: a.pts + statPoints(r.s)}), {review:0, digitize:0, qcPass:0, qcFail:0, err:0, pts:0});
+  const num = n => '<td class="num">' + (n || "—") + '</td>';
+  v.innerHTML =
+  '<div class="card"><h2>📊 Sản lượng & thù lao theo thành viên</h2>' +
+  '<p class="small">Số liệu trích tự động từ lịch sử luân chuyển hồ sơ trong ứng dụng (ai bấm chuyển giai đoạn nào thì được ghi công khâu đó). <b>Điểm quy đổi</b> để tính thù lao: Rà soát ×1,0 · Số hóa (gửi KTCL) ×1,0 · KTCL đạt ×1,2 · Ký số ×0,5 · Cập nhật CSDL ×0,5 · Hoàn trả ×0,5. Cột <b>Lỗi bị trả</b> đếm số hồ sơ người đó số hóa bị KTCL trả lại — dùng để đánh giá chất lượng cuối đợt, hồ sơ bị trả chỉ tính công sau khi sửa đạt. Khâu chuẩn bị tài liệu (hệ số 0,6) không ghi vết riêng trong ứng dụng — tính theo trạm căn cứ phiếu theo dõi tổng hợp trên giấy. Các lượt Tổ trưởng đánh dấu hàng loạt theo phiếu giấy không tính vào sản lượng cá nhân.</p>' +
+  '<div class="tblwrap"><table><thead><tr><th>Thành viên</th><th>Vai trò</th><th class="num">Rà soát</th><th class="num">Số hóa</th><th class="num">KTCL đạt</th><th class="num">KTCL trả</th><th class="num">Lỗi bị trả</th><th class="num">Ký số</th><th class="num">CSDL</th><th class="num">Hoàn trả</th><th class="num">Điểm quy đổi</th></tr></thead><tbody>' +
+  rows.map(r => '<tr><td><b>' + esc(r.u.name) + '</b></td><td>' + esc(ROLES[r.u.role] || r.u.role) + '</td>' + num(r.s.review) + num(r.s.digitize) + num(r.s.qcPass) + num(r.s.qcFail) + num(r.s.err) + num(r.s.sign) + num(r.s.csdl) + num(r.s.ret) + '<td class="num"><b>' + statPoints(r.s) + '</b></td></tr>').join("") +
+  '<tr style="background:var(--surface2)"><td colspan="2"><b>Tổng cộng</b></td>' + num(tot.review) + num(tot.digitize) + num(tot.qcPass) + num(tot.qcFail) + num(tot.err) + '<td class="num" colspan="3"></td><td class="num"><b>' + (Math.round(tot.pts * 10) / 10) + '</b></td></tr>' +
+  '</tbody></table></div>' +
+  '<p class="small">Đơn giá mỗi điểm do Ban chỉ đạo quyết định theo quy chế chi tiêu nội bộ của Trường. Tổ trưởng chốt bảng này theo từng đợt cùng với phiếu theo dõi tổng hợp.</p></div>';
+}
 function viewTransfer(v){
   const dots = [...new Set(DB.members.map(m => m.dot).filter(Boolean))].sort();
   v.innerHTML =
   '<div class="card"><h2>🌐 Đồng bộ qua Internet</h2>' +
-    '<p class="small">Các máy mở ứng dụng ở bất cứ đâu có Internet, nhập <b>cùng một địa chỉ máy chủ và cùng một Mã đồng bộ</b> rồi bấm <b>Bật đồng bộ Internet</b> một lần duy nhất trên mỗi máy. Từ đó mọi thao tác tự động đẩy lên máy chủ dữ liệu (Firebase của tài khoản Google đơn vị); máy khác tự gộp dữ liệu mới sau vài giây. Mã đồng bộ đóng vai trò mật khẩu của phòng dữ liệu — chỉ chia sẻ trong Tổ công tác. Khi đã bật đồng bộ Internet, không dùng đồng thời chế độ file dùng chung mạng nội bộ.</p>' +
+    '<p class="small"><b>Đồng bộ Internet đã bật sẵn theo mặc định</b> bằng máy chủ và Mã đồng bộ của Tổ — mở ứng dụng là dùng ngay, không phải thiết lập gì. Mọi thao tác tự động đẩy lên máy chủ dữ liệu (Firebase của tài khoản Google đơn vị); máy khác tự gộp dữ liệu mới sau vài giây. Chỉ khi Tổ đổi mã đồng bộ hoặc đổi máy chủ mới cần nhập lại ở đây rồi bấm <b>Bật đồng bộ Internet</b>. Mã đồng bộ đóng vai trò mật khẩu của phòng dữ liệu — chỉ chia sẻ trong Tổ công tác. Khi đã bật đồng bộ Internet, không dùng đồng thời chế độ file dùng chung mạng nội bộ.</p>' +
     '<label>Địa chỉ máy chủ dữ liệu</label><input id="netBase" value="' + esc(NET.base || DEFAULT_NET_BASE) + '" placeholder="https://…firebasedatabase.app">' +
     '<label>Mã đồng bộ</label><input id="netPass" type="text" placeholder="' + (NET.room ? "•••••••• (đã lưu trên máy này — nhập lại nếu muốn đổi)" : "Nhập mã đồng bộ do Tổ trưởng cấp") + '">' +
     '<p class="small" id="netStatus" style="margin-top:6px"></p>' +
@@ -1121,6 +1164,8 @@ function syncStartPolling(){
 /* ================= ĐỒNG BỘ QUA INTERNET (Firebase Realtime Database — REST) ================= */
 const NETKEY = DBKEY + "_net";
 const DEFAULT_NET_BASE = "https://so-hoa-dang-vien-default-rtdb.asia-southeast1.firebasedatabase.app";
+const DEFAULT_NET_PASS = "SoHoa-Hue-6F6A0AE4BEC3-bf20f4db";
+const IS_DEMO = new URLSearchParams(location.search).get("demo") === "1";
 let NET = { on: false, base: "", room: "", etag: "", lastHash: "", timer: null, busy: false, lastAt: "" };
 async function roomKeyFromPass(pass){
   const s = "sohoa::" + pass;
@@ -1246,7 +1291,17 @@ function demoSeed(){
 }
 loadDB();
 netCfgLoad();
-if(NET.on && NET.base && NET.room) netStart();
+(async function netBoot(){
+  if(IS_DEMO) return; /* bản demo không đồng bộ để tránh lẫn dữ liệu thật */
+  if(!NET.room){
+    /* Máy chưa từng cấu hình: tự bật đồng bộ bằng máy chủ + mã mặc định của Tổ — người dùng không phải thiết lập gì */
+    NET.base = NET.base || DEFAULT_NET_BASE;
+    NET.room = await roomKeyFromPass(DEFAULT_NET_PASS);
+    NET.on = true;
+    netCfgSave();
+  }
+  if(NET.on && NET.base && NET.room) netStart();
+})();
 if(new URLSearchParams(location.search).get("demo") === "1" && !DB.members.length) demoSeed();
 (function init(){
   const saved = sessionStorage.getItem("sohoa_user");
