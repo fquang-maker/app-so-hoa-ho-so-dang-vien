@@ -511,7 +511,7 @@ function viewList(v){
     '<select id="fStage"><option value="">— Tất cả giai đoạn —</option>' + STAGES.map((s, i) => '<option value="' + i + '"' + (LF.stage === String(i) ? " selected" : "") + ">" + s.n + "</option>").join("") + "</select>" +
     '<select id="fDot"><option value="">— Tất cả đợt —</option>' + dots.map(d => '<option' + (LF.dot === d ? " selected" : "") + ">" + esc(d) + "</option>").join("") + "</select>" +
     '<select id="fSt"><option value="">— Mọi trạng thái —</option><option value="mine"' + (LF.st === "mine" ? " selected" : "") + '>Chờ tôi xử lý</option><option value="missing"' + (LF.st === "missing" ? " selected" : "") + '>Còn thiếu thành phần</option><option value="done"' + (LF.st === "done" ? " selected" : "") + ">Đủ thành phần</option></select>" +
-    (canDo("manageMembers") ? '<button class="btn pri" id="btnAdd">+ Thêm đảng viên</button><button class="btn" id="btnImport">Nhập danh sách</button>' : "") +
+    (canDo("manageMembers") ? '<button class="btn pri" id="btnAdd">+ Thêm đảng viên</button><button class="btn" id="btnImport">Nhập danh sách</button><button class="btn" id="btnUpdCb">🔄 Cập nhật Chi bộ</button>' : "") +
     '<button class="btn blue" id="btnPhieuAll">🖨 Xuất phiếu checklist</button>' +
     '<button class="btn blue" id="btnTongHop">🖨 Phiếu theo dõi theo đợt</button>' +
     '<button class="btn" id="btnGroup">' + (LF.group ? "✓ Đang chia theo đợt" : "Chia theo đợt") + "</button>" +
@@ -532,6 +532,7 @@ function viewList(v){
   if(canDo("manageMembers")){
     $("#btnAdd").onclick = () => memberModal(null);
     $("#btnImport").onclick = importModal;
+    const buc = $("#btnUpdCb"); if(buc) buc.onclick = updateChiboModal;
   }
   $("#btnPhieuAll").onclick = () => exportChecklists(filtered);
   $("#btnTongHop").onclick = exportTongHop;
@@ -681,6 +682,103 @@ function importModal(){
       DB.members.push(nm); addHist(nm, "Tạo hồ sơ (nhập danh sách)", ""); added++;
     });
     saveDB(); closeModal(); toast("Đã nhập " + added + " hồ sơ" + (skipped ? ", bỏ qua " + skipped + " dòng" : "")); route();
+  };
+}
+/* ===== Cập nhật Chi bộ (+ Đợt) từ file đối chiếu CCCD: khớp theo CCCD, KHÔNG thêm hồ sơ mới ===== */
+function resolveChiboByName(name){
+  const key = stripVN(name).toLowerCase().trim();
+  if(!key) return null;
+  let cb = DB.chibos.find(c => stripVN(c.name).toLowerCase().trim() === key);
+  if(cb) return cb;
+  cb = DB.chibos.find(c => { const k = stripVN(c.name).toLowerCase(); return k.includes(key) || key.includes(k); });
+  if(cb) return cb;
+  cb = {id: uid(), name: name, code: officialCode(name)};
+  DB.chibos.push(cb);
+  return cb;
+}
+function applyChiboRows(rows){
+  const rep = {read: 0, updatedCb: 0, updatedDot: 0, same: 0, notFound: [], newChibo: []};
+  const norm = x => stripVN(String(x ?? "")).toLowerCase();
+  let hi = -1, ciC = -1, ciB = -1, ciD = -1, ciN = -1;
+  rows.forEach((r, idx) => {
+    if(hi >= 0) return;
+    const cells = r.map(norm);
+    const c = cells.findIndex(x => x.includes("cccd") || x.includes("can cuoc"));
+    const b = cells.findIndex(x => x.includes("chi bo"));
+    if(c >= 0 && b >= 0){ hi = idx; ciC = c; ciB = b; ciD = cells.findIndex(x => x.trim() === "dot"); ciN = cells.findIndex(x => x.includes("ho va ten") || x.includes("ho ten")); }
+  });
+  const before = new Set(DB.chibos.map(c => c.id));
+  const dataRows = hi >= 0 ? rows.slice(hi + 1) : rows;
+  dataRows.forEach(r => {
+    let cccd = "", chiboName = "", dotVal = "", hoten = "";
+    if(hi >= 0){
+      cccd = String(r[ciC] ?? "").replace(/[\s.]/g, "");
+      chiboName = String(r[ciB] ?? "").trim();
+      dotVal = ciD >= 0 ? String(r[ciD] ?? "").trim() : "";
+      hoten = ciN >= 0 ? String(r[ciN] ?? "").trim() : "";
+    } else {
+      const p = parseMemberRow(r);
+      if(!p) return;
+      cccd = p.cccd; chiboName = p.chibo; dotVal = p.dot; hoten = p.hoten;
+    }
+    if(!/^\d{9,12}$/.test(cccd)) return;
+    rep.read++;
+    const m = DB.members.find(x => x.cccd === cccd);
+    if(!m){ rep.notFound.push(hoten || cccd); return; }
+    let changed = false;
+    if(chiboName){
+      const cb = resolveChiboByName(chiboName);
+      if(cb && m.chiboId !== cb.id){
+        const old = chiboById(m.chiboId);
+        m.chiboId = cb.id;
+        addHist(m, "Cập nhật chi bộ (file đối chiếu CCCD)", (old ? old.name : "—") + " → " + cb.name);
+        rep.updatedCb++; changed = true;
+      }
+    }
+    if(dotVal){
+      const dv = /^\d+$/.test(dotVal) ? "Đợt " + dotVal : dotVal;
+      if(m.dot !== dv){ m.dot = dv; addHist(m, "Cập nhật đợt (file đối chiếu CCCD)", "→ " + dv); rep.updatedDot++; changed = true; }
+    }
+    if(!changed) rep.same++;
+  });
+  rep.newChibo = DB.chibos.filter(c => !before.has(c.id)).map(c => c.name);
+  return rep;
+}
+function updateChiboModal(){
+  openModal("<h3>Cập nhật Chi bộ từ file đối chiếu CCCD</h3>" +
+    '<p class="small">Chọn file Excel danh sách đảng viên <b>đã đối chiếu CCCD</b> (có cột CCCD, Chi bộ, Đợt). Ứng dụng khớp theo <b>số CCCD</b> và cập nhật <b>Chi bộ</b> (kèm Đợt) cho hồ sơ <b>đã có</b> trong app — <b>không thêm hồ sơ mới</b>, không đụng giai đoạn và checklist. Chi bộ chưa có trong app sẽ được tạo mới kèm mã chính thức.</p>' +
+    '<label>Chọn file Excel (.xlsx) / CSV</label><input type="file" id="ucFile" accept=".xlsx,.csv,.txt">' +
+    '<label>hoặc dán dữ liệu (mỗi đảng viên một dòng, có dòng tiêu đề càng tốt)</label><textarea id="ucText" rows="7" placeholder="Stt&#9;Họ và tên&#9;CCCD&#9;Chi bộ&#9;Đợt"></textarea>' +
+    '<div class="row"><button class="btn" onclick="closeModal()">Hủy</button><button class="btn pri" id="ucGo">Cập nhật</button></div><div id="ucRep" style="margin-top:10px"></div>');
+  let fileRows = null;
+  $("#ucFile").onchange = async e => {
+    const f = e.target.files[0]; if(!f) return;
+    if(/\.xlsx$/i.test(f.name)){
+      try { fileRows = await parseXlsx(f); toast("Đã đọc file Excel (" + fileRows.length + " dòng) — bấm Cập nhật để áp dụng"); }
+      catch(err){ toast("Không đọc được file Excel này"); }
+    } else {
+      const r = new FileReader(); r.onload = () => { $("#ucText").value = r.result; }; r.readAsText(f);
+    }
+  };
+  $("#ucGo").onclick = () => {
+    let rows = fileRows;
+    if(!rows){
+      const lines = $("#ucText").value.split(/\r?\n/).filter(l => l.trim());
+      if(!lines.length){ toast("Chưa có dữ liệu — hãy chọn file hoặc dán dữ liệu"); return; }
+      rows = lines.map(l => l.split(/\t|;/));
+    }
+    const rep = applyChiboRows(rows);
+    saveDB();
+    $("#ucRep").innerHTML = '<div class="card" style="margin:0"><b>Kết quả cập nhật:</b><br>' +
+      "• Đọc được " + rep.read + " dòng có CCCD<br>" +
+      "• Đã đổi Chi bộ: <b>" + rep.updatedCb + "</b> hồ sơ<br>" +
+      "• Đã đổi Đợt: <b>" + rep.updatedDot + "</b> hồ sơ<br>" +
+      "• Không thay đổi: " + rep.same + " hồ sơ<br>" +
+      (rep.newChibo.length ? "• Chi bộ mới tạo: " + rep.newChibo.map(esc).join("; ") + "<br>" : "") +
+      (rep.notFound.length ? '<span class="bad">• ' + rep.notFound.length + " CCCD trong file chưa có trong app (chưa được thêm — dùng Nhập danh sách nếu muốn thêm): " + rep.notFound.slice(0, 10).map(esc).join(", ") + (rep.notFound.length > 10 ? ", …" : "") + "</span>" : "") +
+      "</div>";
+    toast("Đã cập nhật Chi bộ cho " + rep.updatedCb + " hồ sơ");
+    route();
   };
 }
 /* ================= CHI TIẾT HỒ SƠ ================= */
