@@ -417,6 +417,7 @@ function viewDashboard(v){
     return "<tr><td>" + esc(dt) + '</td><td class="num">' + ms.length + '</td><td class="num">' + d + '</td><td class="num">' + Math.round(d * 100 / ms.length) + "%</td></tr>";
   }).join("");
   v.innerHTML =
+  '<div class="card" style="border-left:4px solid var(--accent,#2563eb);margin-bottom:12px"><b>📌 Lịch số hóa chính thức</b> (Công văn 416-CV/ĐU ngày 02/12/2026 của Ban Thường vụ Đảng ủy Đại học Huế): Đảng bộ Trường Đại học Kinh tế — <b>256 hồ sơ</b>, thực hiện <b>từ 07/12 đến 12/12/2026 tại Đại học Huế</b> (cùng đợt với Đảng bộ Trường Đại học Khoa học). Định mức yêu cầu: khoảng 43 hồ sơ/ngày.</div>' +
   '<div class="grid kpis">' +
     kpi(total, "Tổng số hồ sơ đảng viên") +
     kpi(done, "Đã hoàn thành (đã hoàn trả hồ sơ giấy)") +
