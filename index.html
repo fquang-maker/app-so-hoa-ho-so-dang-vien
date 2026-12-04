@@ -293,7 +293,7 @@ function seedDB(){
   return { users, chibos, members: [], created: new Date().toISOString() };
 }
 function loadDB(){
-  try { const raw = localStorage.getItem(DBKEY); if(raw){ DB = JSON.parse(raw); const c1 = backfillChiboCodes(); const c3 = normalizeDots(); const c4 = normalizeRoles(); if(c1 || c3 || c4) saveDB(); return; } } catch(e){}
+  try { const raw = localStorage.getItem(DBKEY); if(raw){ DB = JSON.parse(raw); const c1 = backfillChiboCodes(); const c4 = normalizeRoles(); if(c1 || c4) saveDB(); return; } } catch(e){}
   DB = seedDB(); saveDB();
 }
 function saveDB(){ localStorage.setItem(DBKEY, JSON.stringify(DB)); if(typeof syncSaveSoon === "function") syncSaveSoon(); }
@@ -424,11 +424,6 @@ function viewDashboard(v){
     return "<tr><td>" + esc(cb.name) + '</td><td class="num">' + ms.length + '</td><td class="num">' + d +
       '</td><td style="min-width:170px"><div class="bar"><i style="width:' + p + '%"></i></div></td><td class="num"><b>' + p + "%</b></td></tr>";
   }).join("");
-  let dotRows = [...new Set(DB.members.map(m => m.dot || "Chưa chia đợt"))].sort().map(dt => {
-    const ms = DB.members.filter(m => (m.dot || "Chưa chia đợt") === dt);
-    const d = ms.filter(m => m.stage === 8).length;
-    return "<tr><td>" + esc(dt) + '</td><td class="num">' + ms.length + '</td><td class="num">' + d + '</td><td class="num">' + Math.round(d * 100 / ms.length) + "%</td></tr>";
-  }).join("");
   v.innerHTML =
   '<div class="card" style="border-left:4px solid var(--accent,#2563eb);margin-bottom:12px"><b>📌 Lịch số hóa chính thức</b> (Công văn 416-CV/ĐU ngày 02/12/2026 của Ban Thường vụ Đảng ủy Đại học Huế): Đảng bộ Trường Đại học Kinh tế — <b>256 hồ sơ</b>, thực hiện <b>từ 07/12 đến 12/12/2026 tại Đại học Huế</b> (cùng đợt với Đảng bộ Trường Đại học Khoa học). Định mức yêu cầu: khoảng 43 hồ sơ/ngày.</div>' +
   '<div class="grid kpis">' +
@@ -442,13 +437,11 @@ function viewDashboard(v){
     STAGES.map((s, i) => "<tr><td>" + stageTag(i) + '</td><td class="num"><b>' + byStage[i] + '</b></td><td>' + (s.owner ? ROLES[s.owner] : "—") + "</td></tr>").join("") +
   "</table></div>" +
   (cbRows ? '<div class="card"><h2>Tiến độ theo chi bộ</h2><table><tr><th>Chi bộ</th><th style="width:80px">Tổng số</th><th style="width:90px">Hoàn thành</th><th>Tiến độ</th><th style="width:70px">%</th></tr>' + cbRows + "</table></div>" : "") +
-  (dotRows ? '<div class="card"><h2>Tiến độ theo đợt</h2><table><tr><th>Đợt</th><th style="width:90px">Tổng số</th><th style="width:90px">Hoàn thành</th><th style="width:70px">%</th></tr>' + dotRows + "</table></div>" : "") +
   (total === 0 ? '<div class="card"><h2>Bắt đầu</h2><p class="small">Chưa có hồ sơ nào. Vào mục <b>Danh sách hồ sơ</b> để nhập danh sách đảng viên (nhập tay hoặc dán từ Excel), hoặc mục <b>Bàn giao &amp; Sao lưu</b> để nạp gói dữ liệu đã xuất từ máy khác.</p></div>' : "");
   function kpi(n, l){ return '<div class="kpi"><div class="n">' + n + '</div><div class="l">' + l + "</div></div>"; }
 }
 /* ================= DANH SÁCH HỒ SƠ ================= */
-let LF = {q:"", chibo:"", stage:"", dot:"", st:"", group:false};
-const DOTS = ["Đợt 1", "Đợt 2", "Đợt 3", "Đợt 4"];
+let LF = {q:"", chibo:"", stage:"", st:""};
 let SEL = new Set();
 function normalizeRoles(){
   /* Cơ cấu 02 nhóm từ 03/12/2026: bỏ hẳn Nhóm C (trước đó đã bỏ Nhóm D).
@@ -465,48 +458,19 @@ function normalizeRoles(){
   });
   return changed;
 }
-function normalizeDots(){
-  let changed = false;
-  (DB.members || []).forEach(m => {
-    if(!m.dot) return;
-    const mm = String(m.dot).trim().match(/^(?:Đợt\s*)?(\d+)$/i);
-    if(mm){ const nd = "Đợt " + Math.min(4, Math.max(1, +mm[1])); if(nd !== m.dot){ m.dot = nd; changed = true; } }
-  });
-  return changed;
-}
-function splitEvenly(){
-  const n = DB.members.length;
-  if(!n){ toast("Chưa có hồ sơ nào để chia đợt"); return; }
-  const sizes = [0, 1, 2, 3].map(i => Math.floor(n / 4) + (i < n % 4 ? 1 : 0));
-  openModal("<h3>Chia đều thành 4 đợt</h3>" +
-    "<p>Toàn bộ <b>" + n + "</b> hồ sơ sẽ được chia theo thứ tự danh sách hiện tại:</p>" +
-    "<table><tr><th>Đợt</th><th>Số hồ sơ</th></tr>" + DOTS.map((d, i) => "<tr><td>" + d + "</td><td class='num'>" + sizes[i] + "</td></tr>").join("") + "</table>" +
-    '<p class="small">Đợt đã gán trước đây (nếu có) sẽ bị ghi đè.</p>' +
-    '<div class="row"><button class="btn" onclick="closeModal()">Hủy</button><button class="btn pri" id="splitOk">Chia đợt</button></div>');
-  $("#splitOk").onclick = () => {
-    let idx = 0;
-    DOTS.forEach((d, i) => { for(let k = 0; k < sizes[i]; k++){ DB.members[idx].dot = d; idx++; } });
-    saveDB(); closeModal(); toast("Đã chia " + n + " hồ sơ thành 4 đợt"); route();
-  };
-}
 function viewList(v){
   const canMan = canDo("manageMembers");
-  const NCOL = canMan ? 9 : 8;
-  const dotCounts = DOTS.map(d => DB.members.filter(m => m.dot === d).length);
-  const noDot = DB.members.filter(m => !m.dot).length;
-  const dots = [...new Set(DB.members.map(m => m.dot).filter(Boolean))].sort();
+  const NCOL = 8;
   const filtered = DB.members.filter(m => {
     if(LF.q && !(stripVN(m.hoten).toLowerCase().includes(stripVN(LF.q).toLowerCase()) || (m.cccd || "").includes(LF.q))) return false;
     if(LF.chibo && m.chiboId !== LF.chibo) return false;
     if(LF.stage !== "" && m.stage !== +LF.stage) return false;
-    if(LF.dot && m.dot !== LF.dot) return false;
     if(LF.st === "mine" && STAGES[m.stage].owner !== ME.role && ME.role !== "admin") return false;
     if(LF.st === "missing"){ const c = completeness(m); if(!(m.stage > 0 && c.coreMissing.length)) return false; }
     if(LF.st === "done" && !completeness(m).done) return false;
     return true;
   });
-  const list = LF.group ? [...filtered].sort((a, b) => (a.dot || "~").localeCompare(b.dot || "~", "vi", {numeric:true})) : filtered;
-  let lastDot = null;
+  const list = filtered;
   let rows = list.map((m, i) => {
     const c = completeness(m);
     let comp = '<span class="small">Chưa rà soát</span>';
@@ -515,10 +479,8 @@ function viewList(v){
         (c.coreMissing.length ? '<br><span class="bad">Thiếu tài liệu bắt buộc</span>' : "") +
         (c.done ? '<br><span class="ok">Đủ thành phần</span>' : "");
     }
-    let gh = "";
-    if(LF.group){ const dt = m.dot || "Chưa chia đợt"; if(dt !== lastDot){ lastDot = dt; const n = list.filter(x => (x.dot || "Chưa chia đợt") === dt).length; gh = '<tr><td colspan="' + NCOL + '" style="background:#eef3fa;font-weight:700">Đợt: ' + esc(dt) + " — " + n + " hồ sơ</td></tr>"; } }
-    return gh + "<tr>" + (canMan ? '<td><input type="checkbox" class="selBox" data-id="' + m.id + '"' + (SEL.has(m.id) ? " checked" : "") + "></td>" : "") + "<td class='num'>" + (i + 1) + "</td><td><b>" + esc(m.hoten) + "</b></td><td>" + esc(m.cccd || "") +
-      "</td><td>" + esc((chiboById(m.chiboId) || {}).name || "") + "</td><td class='num'>" + esc(m.dot || "") +
+    return "<tr>" + '<td><input type="checkbox" class="selBox" data-id="' + m.id + '"' + (SEL.has(m.id) ? " checked" : "") + "></td>" + "<td class='num'>" + (i + 1) + "</td><td><b>" + esc(m.hoten) + "</b></td><td>" + esc(m.cccd || "") +
+      "</td><td>" + esc((chiboById(m.chiboId) || {}).name || "") +
       "</td><td>" + stageTag(m.stage) + "</td><td>" + comp + '</td><td><a class="btn sm blue" href="#/hoso/' + m.id + '">Mở hồ sơ</a></td></tr>';
   }).join("");
   const shownCount = rows ? rows.split("<tr>").length - 1 : 0;
@@ -528,47 +490,36 @@ function viewList(v){
     '<input type="search" id="fQ" placeholder="Tìm theo họ tên hoặc số CCCD…" value="' + esc(LF.q) + '">' +
     '<select id="fCb"><option value="">— Tất cả chi bộ —</option>' + DB.chibos.map(c => '<option value="' + c.id + '"' + (LF.chibo === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>").join("") + "</select>" +
     '<select id="fStage"><option value="">— Tất cả giai đoạn —</option>' + STAGES.map((s, i) => '<option value="' + i + '"' + (LF.stage === String(i) ? " selected" : "") + ">" + s.n + "</option>").join("") + "</select>" +
-    '<select id="fDot"><option value="">— Tất cả đợt —</option>' + dots.map(d => '<option' + (LF.dot === d ? " selected" : "") + ">" + esc(d) + "</option>").join("") + "</select>" +
     '<select id="fSt"><option value="">— Mọi trạng thái —</option><option value="mine"' + (LF.st === "mine" ? " selected" : "") + '>Chờ tôi xử lý</option><option value="missing"' + (LF.st === "missing" ? " selected" : "") + '>Còn thiếu thành phần</option><option value="done"' + (LF.st === "done" ? " selected" : "") + ">Đủ thành phần</option></select>" +
     (canDo("manageMembers") ? '<button class="btn pri" id="btnAdd">+ Thêm đảng viên</button><button class="btn" id="btnImport">Nhập danh sách</button><button class="btn" id="btnUpdCb">🔄 Cập nhật Chi bộ</button>' : "") +
-    '<button class="btn blue" id="btnPhieuAll">🖨 Xuất phiếu checklist</button>' +
-    '<button class="btn blue" id="btnTongHop">🖨 Phiếu theo dõi theo đợt</button>' +
-    '<button class="btn" id="btnGroup">' + (LF.group ? "✓ Đang chia theo đợt" : "Chia theo đợt") + "</button>" +
+    '<button class="btn blue" id="btnPhieuAll">🖨 In phiếu checklist</button>' +
+    '<button class="btn blue" id="btnTongHop">🖨 Phiếu theo dõi tổng hợp</button>' +
+    '<span class="small">Cả hai phiếu chỉ in cho các hồ sơ đã tích chọn ở đầu dòng.</span>' +
   "</div>" +
   (canMan ? '<div class="filters" style="align-items:center;background:#f4f8ff;border:1px solid #d7e5f7;border-radius:8px;padding:8px 10px">' +
-    "<b>Chia đợt:</b>" +
-    '<select id="asDot">' + DOTS.map(d => "<option>" + d + "</option>").join("") + "</select>" +
-    '<button class="btn pri" id="btnAssign">Gán đợt cho hồ sơ đã chọn (<span id="selCount">' + SEL.size + "</span>)</button>" +
-    '<button class="btn blue" id="btnSplit">⚖ Chia đều toàn bộ thành 4 đợt</button>' +
-    '<span class="small">' + DOTS.map((d, i) => d + ": <b>" + dotCounts[i] + "</b>").join(" · ") + (noDot ? " · Chưa chia: <b>" + noDot + "</b>" : "") + "</span>" +
-    '<div style="flex-basis:100%;margin-top:6px"><b>Đánh dấu giai đoạn:</b> <select id="asStage">' + STAGES.map((s, i) => '<option value="' + i + '">' + (i + 1) + ". " + s.n + "</option>").join("") + '</select> <button class="btn" id="btnMark">Đánh dấu cho hồ sơ đã chọn</button> <span class="small">Tổ trưởng đối chiếu phiếu theo dõi tổng hợp đã điền tay rồi đánh dấu tại đây.</span></div>' +
+    '<div><b>Đánh dấu giai đoạn:</b> <select id="asStage">' + STAGES.map((s, i) => '<option value="' + i + '">' + (i + 1) + ". " + s.n + "</option>").join("") + '</select> <button class="btn" id="btnMark">Đánh dấu cho hồ sơ đã chọn (<span id="selCount">' + SEL.size + '</span>)</button> <span class="small">Tổ trưởng đối chiếu phiếu theo dõi tổng hợp đã điền tay rồi đánh dấu tại đây.</span></div>' +
   "</div>" : "") +
-  '<div style="overflow:auto"><table><tr>' + (canMan ? '<th style="width:30px"><input type="checkbox" id="selAll"></th>' : "") + '<th style="width:42px">TT</th><th>Họ và tên</th><th>Số CCCD</th><th>Chi bộ</th><th style="width:64px">Đợt</th><th>Giai đoạn</th><th>Thành phần hồ sơ</th><th style="width:96px"></th></tr>' +
+  '<div style="overflow:auto"><table><tr>' + '<th style="width:30px"><input type="checkbox" id="selAll"></th>' + '<th style="width:42px">TT</th><th>Họ và tên</th><th>Số CCCD</th><th>Chi bộ</th><th>Giai đoạn</th><th>Thành phần hồ sơ</th><th style="width:96px"></th></tr>' +
   (rows || '<tr><td colspan="' + NCOL + '" class="small">Không có hồ sơ nào phù hợp. ' + (DB.members.length ? "" : "Hãy thêm đảng viên hoặc nhập danh sách.") + "</td></tr>") +
   "</table></div></div>";
-  const upd = () => { LF = {q: $("#fQ").value, chibo: $("#fCb").value, stage: $("#fStage").value, dot: $("#fDot").value, st: $("#fSt").value, group: LF.group}; viewList(v); const q = $("#fQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); };
-  ["fQ","fCb","fStage","fDot","fSt"].forEach(id => { const el = document.getElementById(id); el.addEventListener(el.tagName === "INPUT" ? "input" : "change", upd); });
+  const upd = () => { LF = {q: $("#fQ").value, chibo: $("#fCb").value, stage: $("#fStage").value, st: $("#fSt").value}; viewList(v); const q = $("#fQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); };
+  ["fQ","fCb","fStage","fSt"].forEach(id => { const el = document.getElementById(id); el.addEventListener(el.tagName === "INPUT" ? "input" : "change", upd); });
   if(canDo("manageMembers")){
     $("#btnAdd").onclick = () => memberModal(null);
     $("#btnImport").onclick = importModal;
     const buc = $("#btnUpdCb"); if(buc) buc.onclick = updateChiboModal;
   }
-  $("#btnPhieuAll").onclick = () => exportChecklists(filtered);
+  $("#btnPhieuAll").onclick = () => {
+    const sel = DB.members.filter(m => SEL.has(m.id));
+    if(!sel.length){ toast("Chưa chọn hồ sơ nào — hãy tích ô ở đầu dòng của các hồ sơ cần in phiếu checklist"); return; }
+    exportChecklists(sel);
+  };
   $("#btnTongHop").onclick = exportTongHop;
-  $("#btnGroup").onclick = () => { LF.group = !LF.group; viewList(v); };
+  const updCount = () => { const el = $("#selCount"); if(el) el.textContent = SEL.size; };
+  v.querySelectorAll(".selBox").forEach(cb => cb.addEventListener("change", () => { if(cb.checked) SEL.add(cb.dataset.id); else SEL.delete(cb.dataset.id); updCount(); }));
+  const all = $("#selAll");
+  if(all) all.addEventListener("change", () => { filtered.forEach(m => { if(all.checked) SEL.add(m.id); else SEL.delete(m.id); }); viewList(v); });
   if(canMan){
-    const updCount = () => { const el = $("#selCount"); if(el) el.textContent = SEL.size; };
-    v.querySelectorAll(".selBox").forEach(cb => cb.addEventListener("change", () => { if(cb.checked) SEL.add(cb.dataset.id); else SEL.delete(cb.dataset.id); updCount(); }));
-    const all = $("#selAll");
-    if(all) all.addEventListener("change", () => { filtered.forEach(m => { if(all.checked) SEL.add(m.id); else SEL.delete(m.id); }); viewList(v); });
-    $("#btnAssign").onclick = () => {
-      if(!SEL.size){ toast("Chưa chọn hồ sơ nào — hãy tích ô ở đầu dòng"); return; }
-      const d = $("#asDot").value;
-      let n = 0;
-      DB.members.forEach(m => { if(SEL.has(m.id)){ m.dot = d; n++; } });
-      saveDB(); SEL.clear(); toast("Đã gán " + n + " hồ sơ vào " + d); viewList(v);
-    };
-    $("#btnSplit").onclick = splitEvenly;
     $("#btnMark").onclick = () => {
       if(!SEL.size){ toast("Chưa chọn hồ sơ nào — hãy tích ô ở đầu dòng"); return; }
       const to = +$("#asStage").value;
@@ -580,13 +531,12 @@ function viewList(v){
 }
 function memberModal(m){
   const isNew = !m;
-  m = m || {hoten:"", cccd:"", chiboId: DB.chibos[0] ? DB.chibos[0].id : "", doiTuong: 4, dot:"", note:""};
+  m = m || {hoten:"", cccd:"", chiboId: DB.chibos[0] ? DB.chibos[0].id : "", doiTuong: 4, note:""};
   openModal("<h3>" + (isNew ? "Thêm đảng viên" : "Sửa thông tin đảng viên") + "</h3>" +
     '<label>Họ và tên *</label><input id="mmTen" value="' + esc(m.hoten) + '">' +
     '<label>Số căn cước công dân *</label><input id="mmCccd" value="' + esc(m.cccd || "") + '" placeholder="12 chữ số">' +
     '<label>Chi bộ</label><select id="mmCb">' + DB.chibos.map(c => '<option value="' + c.id + '"' + (m.chiboId === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>").join("") + "</select>" +
     '<label>Đối tượng số hóa (thứ tự ưu tiên theo Kế hoạch 21)</label><select id="mmDt">' + Object.entries(DOI_TUONG).map(([k, l]) => '<option value="' + k + '"' + (String(m.doiTuong) === k ? " selected" : "") + ">" + l + "</option>").join("") + "</select>" +
-    '<label>Đợt thực hiện</label><select id="mmDot"><option value="">— Chưa chia đợt —</option>' + DOTS.map(d => '<option' + (m.dot === d ? " selected" : "") + ">" + d + "</option>").join("") + "</select>" +
     '<label>Ghi chú</label><input id="mmNote" value="' + esc(m.note || "") + '">' +
     '<div class="row"><button class="btn" onclick="closeModal()">Hủy</button><button class="btn pri" id="mmSave">Lưu</button></div>');
   $("#mmSave").onclick = () => {
@@ -595,10 +545,10 @@ function memberModal(m){
     const dup = DB.members.find(x => x.cccd === cccd && x.id !== m.id);
     if(dup){ toast("Số CCCD này đã có trong danh sách: " + dup.hoten); return; }
     if(isNew){
-      const nm = {id: uid(), hoten: ten, cccd, chiboId: $("#mmCb").value, doiTuong: +$("#mmDt").value, dot: $("#mmDot").value.trim(), note: $("#mmNote").value.trim(), stage: 0, docs: {}, history: []};
+      const nm = {id: uid(), hoten: ten, cccd, chiboId: $("#mmCb").value, doiTuong: +$("#mmDt").value, note: $("#mmNote").value.trim(), stage: 0, docs: {}, history: []};
       DB.members.push(nm); addHist(nm, "Tạo hồ sơ", ""); saveDB(); closeModal(); toast("Đã thêm hồ sơ: " + ten); route();
     } else {
-      Object.assign(m, {hoten: ten, cccd, chiboId: $("#mmCb").value, doiTuong: +$("#mmDt").value, dot: $("#mmDot").value.trim(), note: $("#mmNote").value.trim()});
+      Object.assign(m, {hoten: ten, cccd, chiboId: $("#mmCb").value, doiTuong: +$("#mmDt").value, note: $("#mmNote").value.trim()});
       addHist(m, "Sửa thông tin đảng viên", ""); saveDB(); closeModal(); toast("Đã lưu"); route();
     }
   };
@@ -663,14 +613,14 @@ function parseMemberRow(cells){
   if(!hoten) return null;
   let chibo = cs.find(x => /chi bộ/i.test(x)) || "";
   if(!chibo && cs[di + 1] && !/^\d$/.test(cs[di + 1]) && !/^đợt/i.test(cs[di + 1])) chibo = cs[di + 1];
-  let doiTuong = 4, dot = "";
-  cs.forEach(x => { if(/^[1-4]$/.test(x)) doiTuong = +x; if(/^đợt\s*\d/i.test(x)) dot = x; });
-  return {hoten, cccd, chibo, doiTuong, dot};
+  let doiTuong = 4;
+  cs.forEach(x => { if(/^[1-4]$/.test(x)) doiTuong = +x; });
+  return {hoten, cccd, chibo, doiTuong};
 }
 function importModal(){
   openModal("<h3>Nhập danh sách đảng viên</h3>" +
-    '<p class="small">Chọn file <b>Excel (.xlsx)</b>, file .csv/.txt, hoặc dán dữ liệu từ Excel vào ô dưới (mỗi đảng viên một dòng). Ứng dụng tự nhận diện cột theo số CCCD — danh sách có thêm cột STT vẫn nhập đúng. Các cột nên có: <b>Họ tên | Số CCCD | Chi bộ | Đối tượng (1–4) | Đợt</b> (có thể thiếu Đối tượng và Đợt). Chi bộ chưa có sẽ được tạo mới; dòng trùng số CCCD bị bỏ qua.</p>' +
-    '<label>Dữ liệu</label><textarea id="imText" rows="9" placeholder="Nguyễn Văn A\t046082001234\tChi bộ Khoa Quản trị Kinh doanh\t2\tĐợt 1"></textarea>' +
+    '<p class="small">Chọn file <b>Excel (.xlsx)</b>, file .csv/.txt, hoặc dán dữ liệu từ Excel vào ô dưới (mỗi đảng viên một dòng). Ứng dụng tự nhận diện cột theo số CCCD — danh sách có thêm cột STT vẫn nhập đúng. Các cột nên có: <b>Họ tên | Số CCCD | Chi bộ | Đối tượng (1–4)</b> (có thể thiếu Đối tượng). Chi bộ chưa có sẽ được tạo mới; dòng trùng số CCCD bị bỏ qua.</p>' +
+    '<label>Dữ liệu</label><textarea id="imText" rows="9" placeholder="Nguyễn Văn A\t046082001234\tChi bộ Khoa Quản trị Kinh doanh\t2"></textarea>' +
     '<label>hoặc chọn file Excel / CSV</label><input type="file" id="imFile" accept=".xlsx,.csv,.txt">' +
     '<div class="row"><button class="btn" onclick="closeModal()">Hủy</button><button class="btn pri" id="imGo">Nhập danh sách</button></div>');
   $("#imFile").onchange = async e => {
@@ -697,13 +647,13 @@ function importModal(){
       let cb = DB.chibos.find(c => stripVN(c.name).toLowerCase() === stripVN(parsed.chibo).toLowerCase()) ||
                DB.chibos.find(c => parsed.chibo && stripVN(c.name).toLowerCase().includes(stripVN(parsed.chibo).toLowerCase()));
       if(!cb && parsed.chibo){ cb = {id: uid(), name: parsed.chibo, code: ""}; DB.chibos.push(cb); }
-      const nm = {id: uid(), hoten: parsed.hoten, cccd: parsed.cccd, chiboId: cb ? cb.id : "", doiTuong: parsed.doiTuong, dot: parsed.dot, note: "", stage: 0, docs: {}, history: []};
+      const nm = {id: uid(), hoten: parsed.hoten, cccd: parsed.cccd, chiboId: cb ? cb.id : "", doiTuong: parsed.doiTuong, note: "", stage: 0, docs: {}, history: []};
       DB.members.push(nm); addHist(nm, "Tạo hồ sơ (nhập danh sách)", ""); added++;
     });
     saveDB(); closeModal(); toast("Đã nhập " + added + " hồ sơ" + (skipped ? ", bỏ qua " + skipped + " dòng" : "")); route();
   };
 }
-/* ===== Cập nhật Chi bộ (+ Đợt) từ file đối chiếu CCCD: khớp theo CCCD, KHÔNG thêm hồ sơ mới ===== */
+/* ===== Cập nhật Chi bộ từ file đối chiếu CCCD: khớp theo CCCD, KHÔNG thêm hồ sơ mới ===== */
 function resolveChiboByName(name){
   const key = stripVN(name).toLowerCase().trim();
   if(!key) return null;
@@ -716,29 +666,28 @@ function resolveChiboByName(name){
   return cb;
 }
 function applyChiboRows(rows){
-  const rep = {read: 0, updatedCb: 0, updatedDot: 0, same: 0, notFound: [], newChibo: []};
+  const rep = {read: 0, updatedCb: 0, same: 0, notFound: [], newChibo: []};
   const norm = x => stripVN(String(x ?? "")).toLowerCase();
-  let hi = -1, ciC = -1, ciB = -1, ciD = -1, ciN = -1;
+  let hi = -1, ciC = -1, ciB = -1, ciN = -1;
   rows.forEach((r, idx) => {
     if(hi >= 0) return;
     const cells = r.map(norm);
     const c = cells.findIndex(x => x.includes("cccd") || x.includes("can cuoc"));
     const b = cells.findIndex(x => x.includes("chi bo"));
-    if(c >= 0 && b >= 0){ hi = idx; ciC = c; ciB = b; ciD = cells.findIndex(x => x.trim() === "dot"); ciN = cells.findIndex(x => x.includes("ho va ten") || x.includes("ho ten")); }
+    if(c >= 0 && b >= 0){ hi = idx; ciC = c; ciB = b; ciN = cells.findIndex(x => x.includes("ho va ten") || x.includes("ho ten")); }
   });
   const before = new Set(DB.chibos.map(c => c.id));
   const dataRows = hi >= 0 ? rows.slice(hi + 1) : rows;
   dataRows.forEach(r => {
-    let cccd = "", chiboName = "", dotVal = "", hoten = "";
+    let cccd = "", chiboName = "", hoten = "";
     if(hi >= 0){
       cccd = String(r[ciC] ?? "").replace(/[\s.]/g, "");
       chiboName = String(r[ciB] ?? "").trim();
-      dotVal = ciD >= 0 ? String(r[ciD] ?? "").trim() : "";
       hoten = ciN >= 0 ? String(r[ciN] ?? "").trim() : "";
     } else {
       const p = parseMemberRow(r);
       if(!p) return;
-      cccd = p.cccd; chiboName = p.chibo; dotVal = p.dot; hoten = p.hoten;
+      cccd = p.cccd; chiboName = p.chibo; hoten = p.hoten;
     }
     if(!/^\d{9,12}$/.test(cccd)) return;
     rep.read++;
@@ -754,10 +703,6 @@ function applyChiboRows(rows){
         rep.updatedCb++; changed = true;
       }
     }
-    if(dotVal){
-      const dv = /^\d+$/.test(dotVal) ? "Đợt " + dotVal : dotVal;
-      if(m.dot !== dv){ m.dot = dv; addHist(m, "Cập nhật đợt (file đối chiếu CCCD)", "→ " + dv); rep.updatedDot++; changed = true; }
-    }
     if(!changed) rep.same++;
   });
   rep.newChibo = DB.chibos.filter(c => !before.has(c.id)).map(c => c.name);
@@ -765,9 +710,9 @@ function applyChiboRows(rows){
 }
 function updateChiboModal(){
   openModal("<h3>Cập nhật Chi bộ từ file đối chiếu CCCD</h3>" +
-    '<p class="small">Chọn file Excel danh sách đảng viên <b>đã đối chiếu CCCD</b> (có cột CCCD, Chi bộ, Đợt). Ứng dụng khớp theo <b>số CCCD</b> và cập nhật <b>Chi bộ</b> (kèm Đợt) cho hồ sơ <b>đã có</b> trong app — <b>không thêm hồ sơ mới</b>, không đụng giai đoạn và checklist. Chi bộ chưa có trong app sẽ được tạo mới kèm mã chính thức.</p>' +
+    '<p class="small">Chọn file Excel danh sách đảng viên <b>đã đối chiếu CCCD</b> (có cột CCCD, Chi bộ). Ứng dụng khớp theo <b>số CCCD</b> và cập nhật <b>Chi bộ</b> cho hồ sơ <b>đã có</b> trong app — <b>không thêm hồ sơ mới</b>, không đụng giai đoạn và checklist. Chi bộ chưa có trong app sẽ được tạo mới kèm mã chính thức.</p>' +
     '<label>Chọn file Excel (.xlsx) / CSV</label><input type="file" id="ucFile" accept=".xlsx,.csv,.txt">' +
-    '<label>hoặc dán dữ liệu (mỗi đảng viên một dòng, có dòng tiêu đề càng tốt)</label><textarea id="ucText" rows="7" placeholder="Stt&#9;Họ và tên&#9;CCCD&#9;Chi bộ&#9;Đợt"></textarea>' +
+    '<label>hoặc dán dữ liệu (mỗi đảng viên một dòng, có dòng tiêu đề càng tốt)</label><textarea id="ucText" rows="7" placeholder="Stt&#9;Họ và tên&#9;CCCD&#9;Chi bộ"></textarea>' +
     '<div class="row"><button class="btn" onclick="closeModal()">Hủy</button><button class="btn pri" id="ucGo">Cập nhật</button></div><div id="ucRep" style="margin-top:10px"></div>');
   let fileRows = null;
   $("#ucFile").onchange = async e => {
@@ -791,7 +736,6 @@ function updateChiboModal(){
     $("#ucRep").innerHTML = '<div class="card" style="margin:0"><b>Kết quả cập nhật:</b><br>' +
       "• Đọc được " + rep.read + " dòng có CCCD<br>" +
       "• Đã đổi Chi bộ: <b>" + rep.updatedCb + "</b> hồ sơ<br>" +
-      "• Đã đổi Đợt: <b>" + rep.updatedDot + "</b> hồ sơ<br>" +
       "• Không thay đổi: " + rep.same + " hồ sơ<br>" +
       (rep.newChibo.length ? "• Chi bộ mới tạo: " + rep.newChibo.map(esc).join("; ") + "<br>" : "") +
       (rep.notFound.length ? '<span class="bad">• ' + rep.notFound.length + " CCCD trong file chưa có trong app (chưa được thêm — dùng Nhập danh sách nếu muốn thêm): " + rep.notFound.slice(0, 10).map(esc).join(", ") + (rep.notFound.length > 10 ? ", …" : "") + "</span>" : "") +
@@ -853,7 +797,6 @@ function viewDetail(v, id){
     "<dt>Số CCCD</dt><dd>" + esc(m.cccd || "") + "</dd>" +
     "<dt>Chi bộ</dt><dd>" + esc(cb.name) + "</dd>" +
     "<dt>Đối tượng ưu tiên</dt><dd>" + esc(DOI_TUONG[m.doiTuong] || "") + "</dd>" +
-    "<dt>Đợt thực hiện</dt><dd>" + esc(m.dot || "—") + "</dd>" +
     "<dt>Đầu mối chi bộ</dt><dd>" + esc(dauMoi) + "</dd>" +
     (m.note ? "<dt>Ghi chú</dt><dd>" + esc(m.note) + "</dd>" : "") +
     "</dl>" +
@@ -962,9 +905,9 @@ function exportChecklists(members){
   if(w){ w.document.write(html); w.document.close(); toast("Đã mở " + members.length + " phiếu checklist — chọn In hoặc Lưu PDF"); }
   else { download("phieu-checklist-ho-so-dang-vien.html", html, "text/html;charset=utf-8"); toast("Trình duyệt chặn cửa sổ in — đã tải file phiếu, mở file đó để in"); }
 }
-/* ================= PHIẾU THEO DÕI TỔNG HỢP THEO ĐỢT (IN ĐỂ ĐIỀN TAY) ================= */
-function phieuTongHopHTML(dot){
-  const list = DB.members.filter(m => (m.dot || "Chưa chia đợt") === dot);
+/* ================= PHIẾU THEO DÕI TỔNG HỢP (IN CHO CÁC HỒ SƠ ĐÃ TÍCH CHỌN, ĐIỀN TAY) ================= */
+function phieuTongHopHTML(members){
+  const list = members;
   const rows = list.map((m, i) => {
     const c = completeness(m);
     const cb = chiboById(m.chiboId) || {};
@@ -977,14 +920,14 @@ function phieuTongHopHTML(dot){
   return '<div class="phieu">' +
     '<div class="org">ĐẢNG BỘ TRƯỜNG ĐẠI HỌC KINH TẾ — TỔ CÔNG TÁC SỐ HÓA HỒ SƠ ĐẢNG VIÊN</div>' +
     '<div class="phead">PHIẾU THEO DÕI TỔNG HỢP SỐ HÓA HỒ SƠ ĐẢNG VIÊN</div>' +
-    '<div class="pso">' + esc(dot).toUpperCase() + " — Tổng số: " + list.length + " hồ sơ — Ngày lập phiếu: " + dstr + "</div>" +
+    '<div class="pso">Tổng số: ' + list.length + " hồ sơ — Ngày lập phiếu: " + dstr + "</div>" +
     '<table class="docs"><tr><th style="width:36px">TT</th><th>Họ và tên</th><th style="width:112px">Số CCCD</th><th>Chi bộ</th><th style="width:66px">Số loại giấy tờ</th><th style="width:60px">Rà soát</th><th style="width:60px">Số hóa</th><th style="width:60px">Dò soát</th><th style="width:54px">Đạt</th><th style="width:180px">Ghi chú</th></tr>' +
     rows + "</table>" +
     '<p class="sum">Cách dùng: in phiếu này để theo dõi thủ công tại phòng làm việc — đánh dấu ✓ vào các cột Rà soát / Số hóa / Dò soát / Đạt khi hồ sơ hoàn thành từng bước; cột “Số loại giấy tờ” do ứng dụng điền theo checklist đã rà soát. Sau khi chốt phiếu, Tổ trưởng đối chiếu và đánh dấu giai đoạn tương ứng trong ứng dụng.</p>' +
     '<div class="giao"><b>BÀN GIAO HỒ SƠ:</b> &nbsp; Ngày giao: ……/……/………… &nbsp;&nbsp;·&nbsp;&nbsp; Ngày nhận: ……/……/…………</div>' +
     '<table class="sign"><tr><td>Người giao<br><i>(Ký, ghi rõ họ tên)</i></td><td>TỔ TRƯỞNG TỔ CÔNG TÁC<br><i>(Ký, ghi rõ họ tên)</i></td><td>Người nhận<br><i>(Ký, ghi rõ họ tên)</i></td></tr></table></div>';
 }
-function printTongHop(dot){
+function printTongHop(members){
   const css = "@page{size:A4 landscape;margin:11mm}" +
     "body{font-family:'Times New Roman',Times,serif;font-size:12pt;color:#000;margin:0}" +
     ".org{text-align:center;font-size:11.5pt;letter-spacing:.3px}" +
@@ -997,21 +940,17 @@ function printTongHop(dot){
     ".sum{font-size:11.5pt;margin:8px 0 0}" +
     ".giao{font-size:12pt;margin-top:10px}" +
     "table.sign{margin-top:6px}table.sign td{width:33.33%;text-align:center;vertical-align:top;padding:0 8px;height:95px;font-size:11.5pt}";
-  const html = "<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><title>Phiếu theo dõi tổng hợp — " + esc(dot) + "</title><style>" + css + "</style></head><body>" +
-    phieuTongHopHTML(dot) +
+  const html = "<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><title>Phiếu theo dõi tổng hợp</title><style>" + css + "</style></head><body>" +
+    phieuTongHopHTML(members) +
     "<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>";
   const w = window.open("", "_blank");
-  if(w){ w.document.write(html); w.document.close(); toast("Đã mở phiếu theo dõi " + dot + " — chọn In hoặc Lưu PDF"); }
-  else { download("phieu-theo-doi-tong-hop-" + stripVN(dot).replace(/\s+/g, "-").toLowerCase() + ".html", html, "text/html;charset=utf-8"); toast("Trình duyệt chặn cửa sổ in — đã tải file phiếu, mở file đó để in"); }
+  if(w){ w.document.write(html); w.document.close(); toast("Đã mở phiếu theo dõi tổng hợp (" + members.length + " hồ sơ đã chọn) — chọn In hoặc Lưu PDF"); }
+  else { download("phieu-theo-doi-tong-hop.html", html, "text/html;charset=utf-8"); toast("Trình duyệt chặn cửa sổ in — đã tải file phiếu, mở file đó để in"); }
 }
 function exportTongHop(){
-  const counts = DOTS.map(d => DB.members.filter(m => m.dot === d).length);
-  const noDot = DB.members.filter(m => !m.dot).length;
-  openModal("<h3>Xuất phiếu theo dõi tổng hợp theo đợt</h3><p class='small'>Chọn đợt để in phiếu theo dõi thủ công (khổ A4 ngang):</p>" +
-    DOTS.map((d, i) => '<button class="btn blue" style="margin:0 6px 6px 0" data-dot="' + d + '">' + d + " (" + counts[i] + " hồ sơ)</button>").join("") +
-    (noDot ? '<button class="btn" style="margin:0 6px 6px 0" data-dot="Chưa chia đợt">Chưa chia đợt (' + noDot + " hồ sơ)</button>" : "") +
-    '<div class="row"><button class="btn" onclick="closeModal()">Đóng</button></div>');
-  document.querySelectorAll("[data-dot]").forEach(b => b.onclick = () => { closeModal(); printTongHop(b.dataset.dot); });
+  const sel = DB.members.filter(m => SEL.has(m.id));
+  if(!sel.length){ toast("Chưa chọn hồ sơ nào — hãy tích ô ở đầu dòng của các hồ sơ cần đưa vào phiếu theo dõi tổng hợp"); return; }
+  printTongHop(sel);
 }
 
 
@@ -1063,7 +1002,6 @@ function viewStats(v){
   '<p class="small">Đơn giá mỗi điểm do Ban chỉ đạo quyết định theo quy chế chi tiêu nội bộ của Trường. Tổ trưởng chốt bảng này theo từng đợt cùng với phiếu theo dõi tổng hợp.</p></div>';
 }
 function viewTransfer(v){
-  const dots = [...new Set(DB.members.map(m => m.dot).filter(Boolean))].sort();
   v.innerHTML =
   '<div class="card"><h2>🌐 Đồng bộ qua Internet</h2>' +
     '<p class="small"><b>Đồng bộ Internet đã bật sẵn theo mặc định</b> bằng máy chủ và Mã đồng bộ của Tổ — mở ứng dụng là dùng ngay, không phải thiết lập gì. Mọi thao tác tự động đẩy lên máy chủ dữ liệu (Firebase của tài khoản Google đơn vị); máy khác tự gộp dữ liệu mới sau vài giây. Chỉ khi Tổ đổi mã đồng bộ hoặc đổi máy chủ mới cần nhập lại ở đây rồi bấm <b>Bật đồng bộ Internet</b>. Mã đồng bộ đóng vai trò mật khẩu của phòng dữ liệu — chỉ chia sẻ trong Tổ công tác. Khi đã bật đồng bộ Internet, không dùng đồng thời chế độ file dùng chung mạng nội bộ.</p>' +
@@ -1085,7 +1023,7 @@ function viewTransfer(v){
     '<p class="small">Dữ liệu của ứng dụng được lưu ngay trên máy đang dùng. Để sao lưu hoặc chuyển việc giữa các nhóm/máy khác nhau, hãy xuất gói dữ liệu JSON rồi nạp vào ở máy đích. Nên sao lưu sau mỗi buổi làm việc.</p>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
     ((canDo("backup") || ME.role === "admin") ? '<button class="btn pri" id="exAll">⬇ Xuất toàn bộ dữ liệu (JSON)</button>' : "") +
-    '<select id="exScope"><option value="">— Xuất theo đợt/chi bộ —</option>' + dots.map(d => '<option value="dot:' + esc(d) + '">Đợt: ' + esc(d) + "</option>").join("") +
+    '<select id="exScope"><option value="">— Xuất theo chi bộ —</option>' +
       DB.chibos.map(c => '<option value="cb:' + c.id + '">Chi bộ: ' + esc(c.name) + "</option>").join("") + "</select>" +
     '<button class="btn" id="exPart">⬇ Xuất gói đã chọn</button>' +
     '<button class="btn blue" id="exCsv">⬇ Xuất CSV tiến độ (cho bảng Excel)</button></div></div>' +
@@ -1095,10 +1033,9 @@ function viewTransfer(v){
   (ME.role === "admin" ? '<div class="card"><h2 style="color:#b00020">Vùng nguy hiểm</h2><p class="small">Xóa toàn bộ dữ liệu trên máy này và khởi tạo lại từ đầu (chỉ dùng khi bắt đầu đợt triển khai mới, sau khi đã sao lưu).</p><button class="btn danger" id="btnReset" style="margin-top:8px">Khởi tạo lại dữ liệu</button></div>' : "");
   const exAll = $("#exAll"); if(exAll) exAll.onclick = () => { download("sohoa-toanbo-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify({kind: "sohoa-full", at: new Date().toISOString(), chibos: DB.chibos, members: DB.members}, null, 1)); toast("Đã xuất toàn bộ dữ liệu"); };
   $("#exPart").onclick = () => {
-    const sc = $("#exScope").value; if(!sc){ toast("Hãy chọn đợt hoặc chi bộ cần xuất"); return; }
+    const sc = $("#exScope").value; if(!sc){ toast("Hãy chọn chi bộ cần xuất"); return; }
     let ms, label;
-    if(sc.startsWith("dot:")){ label = sc.slice(4); ms = DB.members.filter(m => m.dot === label); }
-    else { const cb = chiboById(sc.slice(3)); label = cb ? cb.name : ""; ms = DB.members.filter(m => m.chiboId === sc.slice(3)); }
+    const cb = chiboById(sc.slice(3)); label = cb ? cb.name : ""; ms = DB.members.filter(m => m.chiboId === sc.slice(3));
     if(!ms.length){ toast("Không có hồ sơ nào trong phạm vi đã chọn"); return; }
     download("sohoa-goi-" + stripVN(label).replace(/\s+/g, "-") + ".json", JSON.stringify({kind: "sohoa-pack", at: new Date().toISOString(), scope: label, chibos: DB.chibos, members: ms}, null, 1));
     toast("Đã xuất gói: " + label + " (" + ms.length + " hồ sơ)");
